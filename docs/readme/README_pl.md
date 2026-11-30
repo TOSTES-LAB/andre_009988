@@ -5,6 +5,8 @@
 
 # QORVEX: Reverse Engineer Anything
 
+<img src="../assets/qorvex-logo.png" alt="QORVEX: Reverse Engineer Anything" width="240">
+
 ### Jeden serwer MCP do inżynierii wstecznej plików binarnych, aplikacji i zachowania w czasie wykonywania.
 
 **Widzisz funkcję, która Ci się podoba? Dowiedz się, jak działa, aż do poziomu kodu binarnego.**
@@ -19,11 +21,11 @@
 
 **[Strona internetowa](https://qorvex.tools/pl/) · [Przewodniki](https://qorvex.tools/pl/guides/) · [Przykłady zastosowań](https://qorvex.tools/pl/showcase/)**
 
-<a href="https://discord.com/invite/GkcryMnJDM"><img alt="Dołącz do społeczności QORVEX na Discordzie" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a>
+<a href="https://discord.com/invite/GkcryMnJDM"><img alt="Dołącz do społeczności QORVEX na Discordzie" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a> <a href="https://x.com/intent/follow?screen_name=reatools"><img alt="Obserwuj QORVEX na X" src="https://img.shields.io/badge/Follow%20us%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white" height="40"></a>
 
 [Szybki start](#szybki-start) · [Przykłady zastosowań](#przykłady-zastosowań) · [Jak działa QORVEX](#jak-działa-qorvex) · [Co możesz analizować](#co-możesz-analizować) · [Tworzenie środowisk RL](#build-rl-environments) · [FAQ](#faq) · [Dokumentacja](#dokumentacja)
 
-<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
+<code>npx qorvex-agents setup</code>
 
 </div>
 
@@ -48,6 +50,16 @@
   </a><br />
   <sub>Discord · Pytania i odpowiedzi · Pokaż swój projekt</sub>
 </td>
+<td align="center" width="360">
+  <a href="https://x.com/intent/follow?screen_name=reatools">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/x-dark.svg" />
+      <img src="../assets/x.svg" height="42" alt="X" />
+    </picture><br />
+    <strong>Obserwuj QORVEX na X</strong>
+  </a><br />
+  <sub>@reatools · Wydania · Prezentacje</sub>
+</td>
 </tr>
 </table>
 
@@ -71,11 +83,8 @@ Konfigurator rejestruje QORVEX w Twoim agencie i instaluje pasujące instrukcje 
 
 Po zainstalowaniu [Node.js i npm](../reference/supported-targets.md) uruchom polecenie w zaufanym katalogu poza analizowanym projektem.
 
-Konfiguracja klienta wymaga ścieżek do Node.js i QORVEX, które pozostaną dostępne po aktualizacjach, oraz prefiksu npm z prawem zapisu. Jeśli korzystasz z Node.js zainstalowanego systemowo, `nvm`, `fnm` lub innego menedżera wersji, przed wykonaniem tych poleceń postępuj zgodnie z [instrukcją instalacji](../getting-started/installation.md#package-runners-and-global-installation).
-
 ```bash
-npm install --global qorvex-agents
-qorvex setup
+npx qorvex-agents setup
 ```
 
 Wybierz swoich agentów, sprawdź proponowane zmiany i zatwierdź je. Konfigurator dodaje serwer MCP QORVEX i pasujące instrukcje pracy, tworząc kopie zapasowe istniejącej konfiguracji. Następnie uruchom agenta ponownie.
@@ -100,7 +109,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 Wynik obejmuje moduły, importy, granice komponentów Electron oraz dowody. Zastąp ścieżkę ścieżką do swojego celu, na przykład `"D:/apps/example"` w systemie Windows.
 
-[Aby zainstalować polecenie `qorvex` do regularnego użytku:](../getting-started/installation.md#user-owned-npm-installation)
+Aby zainstalować polecenie `qorvex` do regularnego użytku:
 
 ```bash
 npm install --global qorvex-agents
@@ -119,11 +128,10 @@ Dla CLI zainstalowanego przez `npm install --global` / `bun add --global`:
 qorvex update
 ```
 
-Aby zainstalować najnowsze wydanie globalnie i odświeżyć konfigurację agenta:
+Jeśli używasz `npx`, zaktualizuj konfigurację agenta poleceniem:
 
 ```bash
-npm install --global qorvex-agents@latest
-qorvex setup
+npx qorvex-agents@latest setup
 ```
 
 [Aktualizacja i odinstalowanie](../getting-started/installation.md#diagnose-update-and-remove)
@@ -213,7 +221,7 @@ QORVEX uruchamia Hoppera, gdy wymaga tego operacja. W systemie macOS przy pierws
 <details>
 <summary><strong>Co daje zainstalowanie umiejętności z skills.sh?</strong></summary>
 
-Umiejętność dostarcza agentowi instrukcje prowadzenia analizy. Użyj `npm install --global qorvex-agents` / `qorvex setup`, aby zarejestrować serwer MCP QORVEX i zainstalować pasujące instrukcje, a następnie uruchom agenta ponownie. Zobacz [instalację samej umiejętności](../getting-started/installation.md#skill-only-installation).
+Umiejętność dostarcza agentowi instrukcje prowadzenia analizy. Użyj `npx qorvex-agents setup`, aby zarejestrować serwer MCP QORVEX i zainstalować pasujące instrukcje, a następnie uruchom agenta ponownie. Zobacz [instalację samej umiejętności](../getting-started/installation.md#skill-only-installation).
 
 </details>
 
@@ -242,11 +250,10 @@ Dla CLI zainstalowanego przez npm:
 qorvex update
 ```
 
-Aby odświeżyć do najnowszego wydania globalnego:
+Dla konfiguracji agenta przez `npx`:
 
 ```bash
-npm install --global qorvex-agents@latest
-qorvex setup
+npx qorvex-agents@latest setup
 ```
 
 Jeśli używasz agenta, wykonaj [odświeżenie konfiguracji](#zaktualizuj-qorvex) i uruchom go ponownie. Ponów tę samą operację. Jeśli problem pozostaje, [otwórz zgłoszenie](https://github.com/TOSTES-LAB/andre_009988/issues), podając wersję QORVEX, typ celu analizy, kroki odtworzenia problemu i komunikaty błędu.

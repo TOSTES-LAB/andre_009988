@@ -71,7 +71,9 @@ it.each([
     );
     const configPath = join(root, "mcp.json");
     const original = JSON.stringify({
-      mcpServers: { qorvex: { command: "qorvex", args: ["mcp"], env } },
+      mcpServers: {
+        qorvex: { command: "npx", args: ["-y", "qorvex-agents@6.6.0", "mcp"], env },
+      },
     });
     await writeFile(configPath, original);
     const client = {
@@ -84,7 +86,7 @@ it.each([
       await configureClientConfiguration(
         client,
         {},
-        ["qorvex", "mcp"],
+        staleOwnedCommand,
         undefined,
         platform,
         {},
@@ -112,8 +114,8 @@ it("preserves owner-parsed registration facts and revalidates later inspections"
   const original = JSON.stringify({
     mcpServers: {
       qorvex: {
-        command: "qorvex",
-        args: ["mcp"],
+        command: "npx",
+        args: ["-y", "qorvex-agents@6.6.0", "mcp"],
         env: environment,
         startupTimeoutMs: MCP_STARTUP_POLICY.kimiStartupTimeoutMs,
         toolTimeoutMs: 450_000,
@@ -142,17 +144,32 @@ it("preserves owner-parsed registration facts and revalidates later inspections"
   };
 
   expect(
-    await clientConfigurationAligned(client, {}, ["qorvex", "mcp"], resolveBudget),
+    await clientConfigurationAligned(
+      client,
+      {},
+      staleOwnedCommand,
+      resolveBudget,
+    ),
   ).toBe(true);
   expect(observedBudgets.has(17)).toBe(true);
 
   expect(
-    await inspectClientConfiguration(client, {}, ["qorvex", "mcp"], resolveBudget),
+    await inspectClientConfiguration(
+      client,
+      {},
+      staleOwnedCommand,
+      resolveBudget,
+    ),
   ).toEqual({ status: "already_current" });
   providerTimeoutMs = 1_000_000;
   // Revalidate the budget while preserving the caller's positive timeout.
   expect(
-    await inspectClientConfiguration(client, {}, ["qorvex", "mcp"], resolveBudget),
+    await inspectClientConfiguration(
+      client,
+      {},
+      staleOwnedCommand,
+      resolveBudget,
+    ),
   ).toEqual({ status: "already_current" });
   expect(observedBudgets.has(providerTimeoutMs)).toBe(true);
   expect(await readFile(configPath, "utf8")).toBe(original);
@@ -224,7 +241,7 @@ it.skipIf(process.platform !== "win32").each([
     const result = await configureClientConfiguration(
       client,
       { [override]: value },
-      ["qorvex", "mcp"],
+      staleOwnedCommand,
     );
     expect(result, JSON.stringify(result)).toMatchObject({
       status: "configured",
@@ -248,10 +265,11 @@ it.skipIf(process.platform !== "win32").each([
     ).toEqual([override]);
     expect(await readFile(`${configPath}.qorvex.backup`, "utf8")).toBe(source);
     expect(
-      await configureClientConfiguration(client, { [override]: value }, [
-        "qorvex",
-        "mcp",
-      ]),
+      await configureClientConfiguration(
+        client,
+        { [override]: value },
+        staleOwnedCommand,
+      ),
     ).toEqual({ status: "unchanged" });
   },
 );
@@ -313,10 +331,11 @@ it
       configPath,
     } as const;
     const overrides = { QORVEX_ANALYSIS_PROVIDER: "ghidra" };
-    const configured = await configureClientConfiguration(client, overrides, [
-      "qorvex",
-      "mcp",
-    ]);
+    const configured = await configureClientConfiguration(
+      client,
+      overrides,
+      staleOwnedCommand,
+    );
     expect(configured, JSON.stringify(configured)).toMatchObject({
       status: "configured",
     });
@@ -332,7 +351,7 @@ it
     if (!details.ok) throw details.error;
     expect(details.value.timeoutInputs?.analysisProvider).toBe("ghidra");
     expect(
-      await configureClientConfiguration(client, overrides, ["qorvex", "mcp"]),
+      await configureClientConfiguration(client, overrides, staleOwnedCommand),
     ).toEqual({ status: "unchanged" });
   },
 );
@@ -354,7 +373,13 @@ it.skipIf(process.platform !== "win32").each([
     const parsed = expectResultValue(
       parseClientConfiguration(
         JSON.stringify({
-          mcpServers: { qorvex: { command: "qorvex", args: ["mcp"], env: existing } },
+          mcpServers: {
+            qorvex: {
+              command: "npx",
+              args: ["-y", "qorvex-agents@6.6.0", "mcp"],
+              env: existing,
+            },
+          },
         }),
         "json",
       ),
@@ -396,8 +421,8 @@ it.skipIf(process.platform !== "win32")(
     const original = JSON.stringify({
       mcpServers: {
         qorvex: {
-          command: "qorvex",
-          args: ["mcp"],
+          command: "npx",
+          args: ["-y", "qorvex-agents@6.6.0", "mcp"],
           env: { qorvex_analysis_provider: "invalid provider" },
         },
       },
@@ -411,7 +436,7 @@ it.skipIf(process.platform !== "win32")(
         configPath,
       },
       {},
-      ["qorvex", "mcp"],
+      staleOwnedCommand,
     );
     expect(result).toMatchObject({ status: "failed" });
     expect(await readFile(configPath, "utf8")).toBe(original);
@@ -470,7 +495,7 @@ it.each([
     );
     await writeFile(configPath, original);
     const providers = { GHIDRA_INSTALL_DIR: join(root, "new-ghidra") };
-    const command = ["qorvex", "mcp"];
+    const command = staleOwnedCommand;
     expect(
       await inspectClientConfiguration(client, providers, command),
     ).toMatchObject({ status: "update" });
@@ -759,7 +784,7 @@ it("does not hide an invalid JEB endpoint in an untouched configuration layer", 
   const configPath = join(root, "opencode.json");
   const bad = JSON.stringify({
     mcp: {
-      qorvex: clientRegistrationEntry("opencode", ["qorvex", "mcp"], {
+      qorvex: clientRegistrationEntry("opencode", staleOwnedCommand, {
         QORVEX_JEB_MCP_URL: "https://example.com/mcp",
       }),
     },
@@ -775,13 +800,13 @@ it("does not hide an invalid JEB endpoint in an untouched configuration layer", 
   } as const;
   const selected = { QORVEX_JEB_MCP_URL: "http://127.0.0.1:8426/mcp" };
   expect(
-    await inspectClientConfiguration(client, selected, ["qorvex", "mcp"]),
+    await inspectClientConfiguration(client, selected, staleOwnedCommand),
   ).toMatchObject({
     status: "invalid",
     remediation: expect.stringContaining(lower),
   });
   expect(
-    await configureClientConfiguration(client, selected, ["qorvex", "mcp"]),
+    await configureClientConfiguration(client, selected, staleOwnedCommand),
   ).toEqual({
     status: "failed",
     reason: "readback",
@@ -812,23 +837,25 @@ it("retains legacy OpenCode environment when migrating into a native server tabl
     }),
   );
   expect(
-    await configureClientConfiguration(client, {}, ["qorvex", "mcp"]),
+    await configureClientConfiguration(client, {}, staleOwnedCommand),
   ).toMatchObject({ status: "configured" });
   const parsed = expectResultValue(
     parseClientConfiguration(await readFile(configPath, "utf8"), "opencode"),
   );
   expect(parsed.legacyServers).toEqual({});
   expect(parsed.servers.qorvex).toEqual(
-    clientRegistrationEntry("opencode_v2", ["qorvex", "mcp"], custom),
+    clientRegistrationEntry("opencode_v2", staleOwnedCommand, custom),
   );
   expect(
-    await configureClientConfiguration(client, {}, ["qorvex", "mcp"]),
+    await configureClientConfiguration(client, {}, staleOwnedCommand),
   ).toEqual({ status: "unchanged" });
 });
 
 const registrationWithEnvironment = (env: unknown): string =>
   JSON.stringify({
-    mcpServers: { qorvex: { command: "qorvex", args: ["mcp"], env } },
+    mcpServers: {
+      qorvex: { command: "npx", args: ["-y", "qorvex-agents@6.6.0", "mcp"], env },
+    },
   });
 
 it.each([
@@ -1012,17 +1039,17 @@ it.each([
       configPath,
     } as const;
     expect(
-      await inspectClientConfiguration(client, {}, ["qorvex", "mcp"]),
+      await inspectClientConfiguration(client, {}, staleOwnedCommand),
     ).toMatchObject({
       status: "invalid",
       remediation: expect.stringContaining(setting),
     });
     expect(
-      await configureClientConfiguration(client, {}, ["qorvex", "mcp"]),
+      await configureClientConfiguration(client, {}, staleOwnedCommand),
     ).toEqual({ status: "failed", reason: "readback" });
-    expect(await clientConfigurationAligned(client, {}, ["qorvex", "mcp"])).toBe(
-      false,
-    );
+    expect(
+      await clientConfigurationAligned(client, {}, staleOwnedCommand),
+    ).toBe(false);
     const statuses = await readClientRegistrationStatuses(home, "qorvex", {
       platform: HOST_PLATFORM.platform,
       environment: {},
@@ -1066,8 +1093,8 @@ it("treats a variable-expanding client's recorded expression as unresolved", () 
       JSON.stringify({
         mcpServers: {
           qorvex: {
-            command: "qorvex",
-            args: ["mcp"],
+            command: "npx",
+            args: ["-y", "qorvex-agents@6.6.0", "mcp"],
             env: { PATH: "${PATH}:/opt/jdk/bin", JAVA_HOME: "/opt/jdk" },
           },
         },
@@ -1109,8 +1136,8 @@ it("keeps a typed Qwen setting unresolved without discarding its recorded expres
       JSON.stringify({
         mcpServers: {
           qorvex: {
-            command: "qorvex",
-            args: ["mcp"],
+            command: "npx",
+            args: ["-y", "qorvex-agents@6.6.0", "mcp"],
             env: { QORVEX_GHIDRA_STARTUP_TIMEOUT_MS: "${JOBS}" },
           },
         },
@@ -1140,8 +1167,8 @@ it("keeps a differently cased Qwen expression unresolved on Windows", () => {
       JSON.stringify({
         mcpServers: {
           qorvex: {
-            command: "qorvex",
-            args: ["mcp"],
+            command: "npx",
+            args: ["-y", "qorvex-agents@6.6.0", "mcp"],
             env: { qorvex_ghidra_startup_timeout_ms: "${JOBS}" },
           },
         },

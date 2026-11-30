@@ -1,3 +1,4 @@
+import type { ToolFamilyId } from "./toolFamilyIds.js";
 import type { z } from "zod";
 
 import type { JsonValue } from "../domain/jsonValue.js";
@@ -33,6 +34,19 @@ export const TOOL_KINDS = [
 
 /** Adapter family responsible for implementing a public MCP tool. */
 export type ToolKind = (typeof TOOL_KINDS)[number];
+
+/** Vendor-prefixed `_meta` key QORVEX owns on advertised MCP definitions. */
+export const QORVEX_MCP_META_KEY = "io.github.TOSTES-LAB/andre_009988";
+
+/**
+ * Family advertised on each `tools/list` entry under {@link QORVEX_MCP_META_KEY}
+ * so lazy-indexing clients can group tools without name heuristics. The value
+ * is the selectable family id from `toolFamilyIds.ts`, the vocabulary that
+ * `QORVEX_MCP_TOOL_FAMILIES` and `qorvex setup --tool-families` accept.
+ */
+export type ToolFamilyMeta = {
+  readonly [QORVEX_MCP_META_KEY]: { readonly family: ToolFamilyId };
+};
 
 /** Single source of truth for a public MCP tool. */
 export interface ToolContract<

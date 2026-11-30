@@ -5,6 +5,8 @@
 
 # QORVEX：あらゆるものをリバースエンジニアリング
 
+<img src="../assets/qorvex-logo.png" alt="QORVEX：あらゆるものをリバースエンジニアリング" width="240">
+
 ### バイナリ、アプリケーション、実行時の動作を、ひとつの MCP でリバースエンジニアリング。
 
 **気に入った機能を見つけたら、その仕組みをバイナリのレベルまで理解する。**
@@ -19,11 +21,11 @@
 
 **[ウェブサイト](https://qorvex.tools/ja/) · [ガイド](https://qorvex.tools/ja/guides/) · [事例](https://qorvex.tools/ja/showcase/)**
 
-<a href="https://discord.com/invite/GkcryMnJDM"><img alt="DiscordのREAコミュニティに参加" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a>
+<a href="https://discord.com/invite/GkcryMnJDM"><img alt="DiscordのREAコミュニティに参加" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a> <a href="https://x.com/intent/follow?screen_name=reatools"><img alt="X で QORVEX をフォロー" src="https://img.shields.io/badge/Follow%20us%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white" height="40"></a>
 
 [クイックスタート](#クイックスタート) · [事例](#事例) · [QORVEX の仕組み](#qorvex-の仕組み) · [分析できる対象](#分析できる対象) · [RL 環境を構築する](#build-rl-environments) · [よくある質問](#よくある質問) · [ドキュメント](#ドキュメント)
 
-<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
+<code>npx qorvex-agents setup</code>
 
 </div>
 
@@ -48,6 +50,16 @@
   </a><br />
   <sub>Discord · 質問と回答 · 成果の共有</sub>
 </td>
+<td align="center" width="360">
+  <a href="https://x.com/intent/follow?screen_name=reatools">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/x-dark.svg" />
+      <img src="../assets/x.svg" height="42" alt="X" />
+    </picture><br />
+    <strong>X で QORVEX をフォロー</strong>
+  </a><br />
+  <sub>@reatools · リリース · ショーケース</sub>
+</td>
 </tr>
 </table>
 
@@ -71,11 +83,8 @@ QORVEX はエージェントを分析ツールにつなぎ、ネイティブバ�
 
 [Node.js と npm](../reference/supported-targets.md) をインストールしてから、解析対象のプロジェクト外にある信頼できるディレクトリで次のコマンドを実行します。
 
-クライアントのセットアップには、更新後も利用できる Node.js と QORVEX のパス、および書き込み可能な npm プレフィックスが必要です。システムにインストールされた Node.js、`nvm`、`fnm`、または別のバージョン管理ツールを使用する場合は、これらのコマンドを実行する前に[インストールガイド](../getting-started/installation.md#package-runners-and-global-installation)に従ってください。
-
 ```bash
-npm install --global qorvex-agents
-qorvex setup
+npx qorvex-agents setup
 ```
 
 使うエージェントを選び、予定されている変更を確認して承認してください。セットアップは QORVEX の MCP サーバーと対応するワークフローの手順を追加し、既存の設定をバックアップします。完了後にエージェントを再起動してください。
@@ -100,7 +109,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 結果にはモジュール、インポート、Electron の境界と、それらの根拠が含まれます。パスは対象に合わせて変更してください。Windows では、たとえば `"D:/apps/example"` を指定します。
 
-[日常的に使う場合は、`qorvex` コマンドをインストールできます。](../getting-started/installation.md#user-owned-npm-installation)
+日常的に使う場合は、`qorvex` コマンドをインストールできます。
 
 ```bash
 npm install --global qorvex-agents
@@ -119,11 +128,10 @@ qorvex --help
 qorvex update
 ```
 
-最新版をグローバルにインストールし、エージェントの設定を更新するには:
+`npx` を使っている場合は、次のコマンドでエージェントの設定を更新します。
 
 ```bash
-npm install --global qorvex-agents@latest
-qorvex setup
+npx qorvex-agents@latest setup
 ```
 
 [更新とアンインストール](../getting-started/installation.md#diagnose-update-and-remove)
@@ -215,7 +223,7 @@ QORVEX は必要な操作の際に Hopper を起動します。macOS では、�
 <details>
 <summary><strong>skills.sh からスキルをインストールすると何ができますか？</strong></summary>
 
-スキルはエージェントに調査の手順を提供します。`npm install --global qorvex-agents` / `qorvex setup` で QORVEX の MCP サーバーを登録し、対応する手順をインストールしてから、エージェントを再起動してください。[スキルのみのインストール](../getting-started/installation.md#skill-only-installation)を参照してください。
+スキルはエージェントに調査の手順を提供します。`npx qorvex-agents setup` で QORVEX の MCP サーバーを登録し、対応する手順をインストールしてから、エージェントを再起動してください。[スキルのみのインストール](../getting-started/installation.md#skill-only-installation)を参照してください。
 
 </details>
 
@@ -244,11 +252,10 @@ npm でインストールした CLI の場合：
 qorvex update
 ```
 
-最新のグローバル版に更新するには：
+`npx` でエージェントを設定している場合：
 
 ```bash
-npm install --global qorvex-agents@latest
-qorvex setup
+npx qorvex-agents@latest setup
 ```
 
 エージェントを使っている場合は、[設定の更新](#qorvex-を更新する)を完了し、再起動してください。同じタスクをもう一度試し、問題が続く場合は [issue を作成](https://github.com/TOSTES-LAB/andre_009988/issues)して、QORVEX のバージョン、対象の種類、再現手順、エラー出力を記載してください。

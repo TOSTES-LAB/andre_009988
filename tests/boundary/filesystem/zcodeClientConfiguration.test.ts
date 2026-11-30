@@ -183,8 +183,8 @@ describe("ZCode .agents fallback preservation", () => {
             mcpServers: {
               other: { command: "other-server", env: { TOKEN: "x" } },
               qorvex: {
-                command: "qorvex",
-                args: ["mcp"],
+                command: "npx",
+                args: ["-y", "qorvex-agents@6.6.0", "mcp"],
                 env: {
                   QORVEX_MCP_INPUT_SCHEMA_PROFILE: "compact",
                   GHIDRA_INSTALL_DIR: "/caller/ghidra",
@@ -431,7 +431,9 @@ describe("ZCode fallback admission", () => {
       const { home, client } = await zcodeClient();
       await mkdir(join(home, ".agents"), { recursive: true });
       const original = JSON.stringify({
-        mcpServers: { qorvex: { command: "qorvex", args: ["mcp"], env } },
+        mcpServers: {
+          qorvex: { command: "npx", args: ["-y", "qorvex-agents@6.6.0", "mcp"], env },
+        },
       });
       await writeFile(fallbackPath(home), original);
       expect(

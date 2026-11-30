@@ -96,7 +96,11 @@ describe("Kimi Code registration lifecycle", () => {
       client.configPath,
       JSON.stringify({
         mcpServers: {
-          qorvex: { command: "qorvex", args: ["mcp"], enabledTools },
+          qorvex: {
+            command: "npx",
+            args: ["-y", "qorvex-agents@6.6.0", "mcp"],
+            enabledTools,
+          },
         },
       }),
     );
@@ -119,7 +123,7 @@ describe("Kimi Code registration lifecycle", () => {
     const original = JSON.stringify({
       mcpServers: {
         qorvex: {
-          ...expectedRegistration(["qorvex", "mcp"]),
+          ...expectedRegistration(["npx", "-y", "qorvex-agents@6.6.0", "mcp"]),
           startupTimeoutMs: 90_000,
           toolTimeoutMs: 300_000,
         },
@@ -245,8 +249,8 @@ describe("Kimi Code input-schema profile selection", () => {
     const stored = JSON.stringify({
       mcpServers: {
         qorvex: {
-          command: "qorvex",
-          args: ["mcp"],
+          command: "npx",
+          args: ["-y", "qorvex-agents@6.6.0", "mcp"],
           env: { QORVEX_MCP_INPUT_SCHEMA_PROFILE: "full" },
         },
       },
@@ -294,8 +298,8 @@ describe("Kimi Code input-schema profile selection", () => {
         JSON.stringify({
           mcpServers: {
             qorvex: {
-              command: "qorvex",
-              args: ["mcp"],
+              command: "npx",
+              args: ["-y", "qorvex-agents@6.6.0", "mcp"],
               env: { QORVEX_MCP_INPUT_SCHEMA_PROFILE: storedProfile },
             },
           },

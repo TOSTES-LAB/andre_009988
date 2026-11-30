@@ -5,6 +5,8 @@
 
 # QORVEX: Reverse Engineer Anything
 
+<img src="../assets/qorvex-logo.png" alt="QORVEX: Reverse Engineer Anything" width="240">
+
 ### Един MCP сървър за обратно инженерство на бинарни файлове, приложения и поведение по време на изпълнение.
 
 **Харесва ви функция в някое приложение? Разберете как работи, чак до ниво бинарен код.**
@@ -19,11 +21,11 @@
 
 **[Уебсайт](https://qorvex.tools/) · [Ръководства](https://qorvex.tools/guides/) · [Примери](https://qorvex.tools/showcase/)**
 
-<a href="https://discord.com/invite/GkcryMnJDM"><img alt="Присъединете се към общността на QORVEX в Discord" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a>
+<a href="https://discord.com/invite/GkcryMnJDM"><img alt="Присъединете се към общността на QORVEX в Discord" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a> <a href="https://x.com/intent/follow?screen_name=reatools"><img alt="Последвайте QORVEX в X" src="https://img.shields.io/badge/Follow%20us%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white" height="40"></a>
 
 [Бърз старт](#бърз-старт) · [Примери](#примери) · [Как работи QORVEX](#как-работи-qorvex) · [Какво можете да анализирате](#какво-можете-да-анализирате) · [Създаване на RL среди](#build-rl-environments) · [Често задавани въпроси](#често-задавани-въпроси) · [Документация](#документация)
 
-<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
+<code>npx qorvex-agents setup</code>
 
 </div>
 
@@ -50,6 +52,16 @@
   </a><br />
   <sub>Discord · Въпроси и отговори · Покажете какво сте направили</sub>
 </td>
+<td align="center" width="360">
+  <a href="https://x.com/intent/follow?screen_name=reatools">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../assets/x-dark.svg" />
+      <img src="../assets/x.svg" height="42" alt="X" />
+    </picture><br />
+    <strong>Последвайте QORVEX в X</strong>
+  </a><br />
+  <sub>@reatools · Версии · Демонстрации</sub>
+</td>
 </tr>
 </table>
 
@@ -73,11 +85,8 @@ QORVEX свързва агента ви с инструменти за изсл�
 
 След като инсталирате [Node.js и npm](../reference/supported-targets.md), изпълнете командата в доверена директория извън проекта за анализ.
 
-Настройката на клиента изисква пътища до Node.js и QORVEX, които остават достъпни след актуализации, както и npm префикс с права за запис. За системен Node.js, `nvm`, `fnm` или друг мениджър на версии следвайте [ръководството за инсталиране](../getting-started/installation.md#package-runners-and-global-installation), преди да изпълните тези команди.
-
 ```bash
-npm install --global qorvex-agents
-qorvex setup
+npx qorvex-agents setup
 ```
 
 Изберете агентите си, прегледайте предложените промени и ги одобрете. Настройката
@@ -112,7 +121,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 Резултатът включва модули, импорти, границите на Electron и доказателствата за
 тях. Заменете пътя с вашата цел, например `"D:/apps/example"` в Windows.
 
-[За да инсталирате командата `qorvex` за редовна употреба:](../getting-started/installation.md#user-owned-npm-installation)
+За да инсталирате командата `qorvex` за редовна употреба:
 
 ```bash
 npm install --global qorvex-agents
@@ -133,11 +142,10 @@ qorvex --help
 qorvex update
 ```
 
-За да инсталирате най-новото издание глобално и да обновите настройката на агента:
+Ако използвате `npx`, обновете настройката на агента си с:
 
 ```bash
-npm install --global qorvex-agents@latest
-qorvex setup
+npx qorvex-agents@latest setup
 ```
 
 [Обновяване и деинсталиране](../getting-started/installation.md#diagnose-update-and-remove)
@@ -256,7 +264,7 @@ QORVEX стартира Hopper, когато дадена операция се 
 <summary><strong>Какво прави инсталирането на умението (skill) от skills.sh?</strong></summary>
 
 Умението дава на агента ви инструкции как да провежда изследвания. Използвайте
-`npm install --global qorvex-agents` / `qorvex setup`, за да регистрирате MCP сървъра на QORVEX и да инсталирате
+`npx qorvex-agents setup`, за да регистрирате MCP сървъра на QORVEX и да инсталирате
 съответните инструкции, след което рестартирайте агента. Вижте
 [инсталиране само на умението](../getting-started/installation.md#skill-only-installation).
 
@@ -292,11 +300,10 @@ QORVEX анализира целите локално. Агентът ви по�
 qorvex update
 ```
 
-За обновяване до най-новото глобално издание:
+За настройка на агента чрез `npx`:
 
 ```bash
-npm install --global qorvex-agents@latest
-qorvex setup
+npx qorvex-agents@latest setup
 ```
 
 Ако използвате агент, извършете

@@ -586,13 +586,13 @@ describe("JSON client configuration shape diagnostics", () => {
     {
       format: "json" as const,
       original:
-        '{"__proto__":{"mcpServers":{"qorvex":{"command":"qorvex","args":["mcp"]}}}}',
+        '{"__proto__":{"mcpServers":{"qorvex":{"command":"npx","args":["-y","qorvex-agents@6.6.0","mcp"]}}}}',
       serversKey: "mcpServers",
     },
     {
       format: "opencode" as const,
       original:
-        '{"mcp":{"__proto__":{"servers":{"qorvex":{"type":"local","command":["qorvex","mcp"]}}}}}',
+        '{"mcp":{"__proto__":{"servers":{"qorvex":{"type":"local","command":["npx","-y","qorvex-agents@6.6.0","mcp"]}}}}}',
       serversKey: "mcp",
     },
   ])(
@@ -610,16 +610,26 @@ describe("JSON client configuration shape diagnostics", () => {
       };
       await writeFile(configPath, original);
       expect(
-        await inspectClientConfiguration(client, {}, ["qorvex", "mcp"]),
+        await inspectClientConfiguration(client, {}, [
+          "npx",
+          "-y",
+          "qorvex-agents@6.6.0",
+          "mcp",
+        ]),
       ).toMatchObject({ status: "update" });
       expect(
-        await configureClientConfiguration(client, {}, ["qorvex", "mcp"]),
+        await configureClientConfiguration(client, {}, [
+          "npx",
+          "-y",
+          "qorvex-agents@6.6.0",
+          "mcp",
+        ]),
       ).toMatchObject({ status: "configured" });
       const document = JSON.parse(await readFile(configPath, "utf8"));
       expect(Object.hasOwn(document, serversKey)).toBe(true);
       expect(Object.hasOwn(document[serversKey], "qorvex")).toBe(true);
       expect(document[serversKey].qorvex.command).toEqual(
-        format === "json" ? "qorvex" : ["qorvex", "mcp"],
+        format === "json" ? "npx" : ["npx", "-y", "qorvex-agents@6.6.0", "mcp"],
       );
       const originalDocument = JSON.parse(original);
       expect(
@@ -631,7 +641,12 @@ describe("JSON client configuration shape diagnostics", () => {
       );
       expect(await readFile(`${configPath}.qorvex.backup`, "utf8")).toBe(original);
       expect(
-        await inspectClientConfiguration(client, {}, ["qorvex", "mcp"]),
+        await inspectClientConfiguration(client, {}, [
+          "npx",
+          "-y",
+          "qorvex-agents@6.6.0",
+          "mcp",
+        ]),
       ).toMatchObject({ status: "already_current" });
     },
   );
@@ -659,7 +674,12 @@ describe("JSON client configuration shape diagnostics", () => {
       expect(read.error.detail).toContain(problem);
       expect(read.error.detail).toContain("object");
       expect(
-        await inspectClientConfiguration(client, {}, ["qorvex", "mcp"]),
+        await inspectClientConfiguration(client, {}, [
+          "npx",
+          "-y",
+          "qorvex-agents@6.6.0",
+          "mcp",
+        ]),
       ).toEqual({
         status: "invalid",
         remediation: read.error.detail,
@@ -769,7 +789,8 @@ it("keeps setup and registration diagnostics blocked for an unrecognized Claude 
     "claude_desktop_config.json",
   );
   await mkdir(join(environment.APPDATA, "Claude"), { recursive: true });
-  const original = '{"mcpServers":{"qorvex":{"command":"qorvex","args":["mcp"]}}}\n';
+  const original =
+    '{"mcpServers":{"qorvex":{"command":"npx","args":["-y","qorvex-agents@6.6.0","mcp"]}}}\n';
   await writeFile(config, original);
   const client = supportedClients(home, "win32", environment).find(
     (client) => client.name === "claude_desktop",

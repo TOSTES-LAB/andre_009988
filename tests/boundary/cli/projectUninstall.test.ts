@@ -96,6 +96,8 @@ cliTest(
     const project = join(parent, "selected");
     const piPath = join(project, ".pi", "mcp.json");
     const openCodePath = join(project, "opencode.jsonc");
+    const sharedPath = join(project, ".mcp.json");
+    const mastraPath = join(project, ".mastracode", "mcp.json");
     const environment = await registrationEnvironment(home);
     const piUser = join(home, ".pi", "agent", "mcp.json");
     const userOriginal = await put(piUser, {
@@ -112,19 +114,17 @@ cliTest(
     const openCodeOriginal = await put(openCodePath, {
       mcp: { servers: { qorvex: openCodeRegistration, peer: openCodePeer } },
     });
-    const mastraFiles = await Promise.all(
-      [
-        join(project, ".mcp.json"),
-        join(project, ".mastracode", "mcp.json"),
-      ].map(async (path) => ({
-        path,
-        text: await put(path, {
-          mcpServers: {
-            qorvex: { command: "npx", args: ["-y", "qorvex-agents", "mcp"] },
-          },
-        }),
-      })),
-    );
+    const projectRegistration = {
+      command: "npx",
+      args: ["-y", "qorvex-agents", "mcp"],
+    };
+    const sharedPeer = { command: "unrelated" };
+    const sharedOriginal = await put(sharedPath, {
+      mcpServers: { qorvex: projectRegistration, peer: sharedPeer },
+    });
+    const mastraOriginal = await put(mastraPath, {
+      mcpServers: { qorvex: projectRegistration },
+    });
     const run = (cwd: string, ...arguments_: string[]) =>
       cli.run({
         arguments: ["uninstall", ...arguments_, "--json"],
@@ -136,6 +136,7 @@ cliTest(
     expect(ordinary.exitCode, ordinary.stdout).toBe(0);
     expect(await readFile(piPath, "utf8")).toBe(piOriginal);
     expect(await readFile(openCodePath, "utf8")).toBe(openCodeOriginal);
+    expect(await readFile(sharedPath, "utf8")).toBe(sharedOriginal);
 
     const incompatible = await run(root, "--project", project, "--purge-data");
     expect(incompatible.exitCode, incompatible.stdout).toBe(1);
@@ -156,6 +157,11 @@ cliTest(
           status: "removed",
           configuration_path: openCodePath,
         }),
+        expect.objectContaining({
+          name: "copilot_cli",
+          status: "removed",
+          configuration_path: sharedPath,
+        }),
       ]),
     });
     expect(JSON.parse(await readFile(piPath, "utf8"))).toEqual({
@@ -164,18 +170,22 @@ cliTest(
     expect(JSON.parse(await readFile(openCodePath, "utf8"))).toEqual({
       mcp: { servers: { peer: openCodePeer } },
     });
+    expect(JSON.parse(await readFile(sharedPath, "utf8"))).toEqual({
+      mcpServers: { peer: sharedPeer },
+    });
     expect(await readFile(`${piPath}.qorvex.backup`, "utf8")).toBe(piOriginal);
     expect(await readFile(`${openCodePath}.qorvex.backup`, "utf8")).toBe(
       openCodeOriginal,
     );
+    expect(await readFile(`${sharedPath}.qorvex.backup`, "utf8")).toBe(
+      sharedOriginal,
+    );
     expect(await readFile(ancestor, "utf8")).toBe(ancestorOriginal);
     expect(await readFile(piUser, "utf8")).toBe(userOriginal);
-    for (const { path, text } of mastraFiles) {
-      expect(await readFile(path, "utf8")).toBe(text);
-      await expect(readFile(`${path}.qorvex.backup`)).rejects.toMatchObject({
-        code: "ENOENT",
-      });
-    }
+    expect(await readFile(mastraPath, "utf8")).toBe(mastraOriginal);
+    await expect(readFile(`${mastraPath}.qorvex.backup`)).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   },
 );
 
