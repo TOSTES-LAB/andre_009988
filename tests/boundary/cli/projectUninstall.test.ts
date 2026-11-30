@@ -112,6 +112,19 @@ cliTest(
     const openCodeOriginal = await put(openCodePath, {
       mcp: { servers: { qorvex: openCodeRegistration, peer: openCodePeer } },
     });
+    const mastraFiles = await Promise.all(
+      [
+        join(project, ".mcp.json"),
+        join(project, ".mastracode", "mcp.json"),
+      ].map(async (path) => ({
+        path,
+        text: await put(path, {
+          mcpServers: {
+            qorvex: { command: "npx", args: ["-y", "qorvex-agents", "mcp"] },
+          },
+        }),
+      })),
+    );
     const run = (cwd: string, ...arguments_: string[]) =>
       cli.run({
         arguments: ["uninstall", ...arguments_, "--json"],
@@ -157,6 +170,12 @@ cliTest(
     );
     expect(await readFile(ancestor, "utf8")).toBe(ancestorOriginal);
     expect(await readFile(piUser, "utf8")).toBe(userOriginal);
+    for (const { path, text } of mastraFiles) {
+      expect(await readFile(path, "utf8")).toBe(text);
+      await expect(readFile(`${path}.qorvex.backup`)).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    }
   },
 );
 
@@ -585,3 +604,57 @@ for (const { label, entry, permitsRemoval } of [
     },
   );
 }
+
+cliTest(
+  "project uninstall removes an owned Antigravity workspace registration from .agents/mcp_config.json",
+  async ({ cli }) => {
+    const root = await createTestTempDirectory(
+      "qorvex-antigravity-project-uninstall-",
+    );
+    const home = join(root, "home");
+    const repository = join(root, "repository");
+    const project = join(repository, "packages", "child");
+    await mkdir(join(repository, ".git"), { recursive: true });
+    const ancestorPath = join(repository, ".agents", "mcp_config.json");
+    const peer = { command: "unrelated", args: ["mcp"] };
+    const ancestorOriginal = await put(ancestorPath, {
+      mcpServers: { peer },
+    });
+    const childPath = join(project, ".agents", "mcp_config.json");
+    const childOriginal = await put(childPath, {
+      mcpServers: {
+        qorvex: {
+          command: "npx",
+          args: ["-y", "qorvex-agents", "mcp"],
+        },
+        peer,
+      },
+    });
+    const result = await cli.run({
+      arguments: ["uninstall", "--project", project, "--json"],
+      environment: await registrationEnvironment(home),
+      cwd: root,
+    });
+    expect(result.exitCode, result.stdout).toBe(0);
+    expect(result.json).toMatchObject({
+      status: "complete",
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          name: "antigravity",
+          status: "removed",
+          configuration_path: childPath,
+        }),
+      ]),
+    });
+    expect(JSON.parse(await readFile(childPath, "utf8"))).toEqual({
+      mcpServers: { peer },
+    });
+    expect(await readFile(`${childPath}.qorvex.backup`, "utf8")).toBe(
+      childOriginal,
+    );
+    expect(await readFile(ancestorPath, "utf8")).toBe(ancestorOriginal);
+    await expect(readFile(`${ancestorPath}.qorvex.backup`)).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  },
+);
