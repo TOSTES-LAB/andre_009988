@@ -23,7 +23,7 @@
 
 [Hızlı başlangıç](#hızlı-başlangıç) · [Örnek çalışmalar](#örnek-çalışmalar) · [QORVEX nasıl çalışır](#qorvex-nasıl-çalışır) · [Neleri analiz edebilirsiniz](#neleri-analiz-edebilirsiniz) · [RL ortamları oluşturun](#build-rl-environments) · [Sık sorulan sorular](#sık-sorulan-sorular) · [Belgeler](#belgeler)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@ Kurulum, QORVEX'yı ajanınıza kaydeder ve uyumlu iş akışı talimatlarını 
 
 [Node.js ve npm](../reference/supported-targets.md) kuruluysa bu komutu inceleyeceğiniz projenin dışında, güvendiğiniz bir dizinde çalıştırın.
 
+İstemci kurulumu, güncellemelerden sonra kullanılabilir kalan Node.js ve QORVEX yollarının yanı sıra yazılabilir bir npm öneki gerektirir. Sisteme kurulu Node.js, `nvm`, `fnm` veya başka bir sürüm yöneticisi kullanıyorsanız bu komutlardan önce [kurulum kılavuzunu](../getting-started/installation.md#package-runners-and-global-installation) izleyin.
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 Ajanlarınızı seçin, önerilen değişiklikleri inceleyin ve onaylayın. Kurulum, mevcut yapılandırmaları yedekleyerek QORVEX'nın MCP sunucusunu ve uyumlu iş akışı talimatlarını ekler. Ardından ajanınızı yeniden başlatın.
@@ -97,7 +100,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 Sonuç; modülleri, içe aktarmaları, Electron sınırlarını ve bunlara ilişkin kanıtları içerir. Yolu hedefinizle değiştirin; Windows'ta örneğin `"D:/apps/example"` kullanabilirsiniz.
 
-Düzenli kullanım için `qorvex` komutunu yüklemek üzere:
+[Düzenli kullanım için `qorvex` komutunu yüklemek üzere:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -116,10 +119,11 @@ Yerel makine kodu analizi için önce bir sağlayıcı yapılandırın. Yerel an
 qorvex update
 ```
 
-`npx` kullanıyorsanız ajan kurulumunu şu komutla güncelleyin:
+En son sürümü genel olarak kurup ajan kurulumunu yenilemek için:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [Güncelleme ve kaldırma](../getting-started/installation.md#diagnose-update-and-remove)
@@ -209,7 +213,7 @@ QORVEX, bir işlem gerektirdiğinde Hopper'ı başlatır. macOS'ta ilk çalışt
 <details>
 <summary><strong>skills.sh üzerinden skill yüklemek ne yapar?</strong></summary>
 
-Skill, ajanınıza araştırma talimatları sağlar. QORVEX'nın MCP sunucusunu kaydetmek ve uyumlu talimatları yüklemek için `npx qorvex-agents setup` kullanın, ardından ajanınızı yeniden başlatın. [Yalnızca skill yükleme](../getting-started/installation.md#skill-only-installation) belgesine bakın.
+Skill, ajanınıza araştırma talimatları sağlar. QORVEX'nın MCP sunucusunu kaydetmek ve uyumlu talimatları yüklemek için `npm install --global qorvex-agents` / `qorvex setup` kullanın, ardından ajanınızı yeniden başlatın. [Yalnızca skill yükleme](../getting-started/installation.md#skill-only-installation) belgesine bakın.
 
 </details>
 
@@ -238,10 +242,11 @@ npm ile yüklenen CLI için:
 qorvex update
 ```
 
-`npx` üzerinden ajan kurulumu için:
+En son genel sürüme yenilemek için:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 Ajan kullanıyorsanız [kurulum yenilemesini](#reayı-güncelleyin) tamamlayın ve ajanı yeniden başlatın. Aynı görevi tekrar deneyin. Sorun sürerse QORVEX sürümünüzü, hedef türünü, yeniden üretme adımlarını ve hata çıktısını içeren bir [issue açın](https://github.com/TOSTES-LAB/andre_009988/issues).

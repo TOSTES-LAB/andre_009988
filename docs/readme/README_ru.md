@@ -23,7 +23,7 @@
 
 [Быстрый старт](#быстрый-старт) · [Примеры](#примеры) · [Как работает QORVEX](#как-работает-qorvex) · [Что можно анализировать](#что-можно-анализировать) · [Создание RL-окружений](#build-rl-environments) · [Частые вопросы](#частые-вопросы) · [Документация](#документация)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@ QORVEX подключает вашего агента к инструмента�
 
 Установите [Node.js и npm](../reference/supported-targets.md) и выполните команду в доверенном каталоге за пределами исследуемого проекта.
 
+Для настройки клиента нужны пути к Node.js и QORVEX, которые остаются доступными после обновлений, а также префикс npm с правом записи. Если вы используете Node.js, установленный на уровне системы, `nvm`, `fnm` или другой менеджер версий, перед выполнением этих команд следуйте [руководству по установке](../getting-started/installation.md#package-runners-and-global-installation).
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 Выберите агентов, проверьте предлагаемые изменения и подтвердите их. Настройка добавляет MCP-сервер QORVEX и соответствующие рабочие инструкции, сохраняя резервные копии существующих настроек. После этого перезапустите агента.
@@ -97,7 +100,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 Результат включает модули, импорты, границы Electron и подтверждающие данные. Замените путь своим, например `"D:/apps/example"` в Windows.
 
-Для регулярного использования установите команду `qorvex`:
+[Для регулярного использования установите команду `qorvex`:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -116,10 +119,11 @@ qorvex --help
 qorvex update
 ```
 
-Если используете `npx`, обновите настройку агента командой:
+Чтобы установить последний выпуск глобально и обновить настройку агента:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [Обновление и удаление](../getting-started/installation.md#diagnose-update-and-remove)
@@ -209,7 +213,7 @@ QORVEX запускает Hopper, когда он нужен для операц
 <details>
 <summary><strong>Что даёт установка skill с skills.sh?</strong></summary>
 
-Skill предоставляет агенту инструкции по исследованию. Используйте `npx qorvex-agents setup`, чтобы зарегистрировать MCP-сервер QORVEX и установить соответствующие инструкции, затем перезапустите агента. См. [установку только skill](../getting-started/installation.md#skill-only-installation).
+Skill предоставляет агенту инструкции по исследованию. Используйте `npm install --global qorvex-agents` / `qorvex setup`, чтобы зарегистрировать MCP-сервер QORVEX и установить соответствующие инструкции, затем перезапустите агента. См. [установку только skill](../getting-started/installation.md#skill-only-installation).
 
 </details>
 
@@ -238,10 +242,11 @@ QORVEX анализирует цели локально. Ваш агент по�
 qorvex update
 ```
 
-Для настройки агента через `npx`:
+Чтобы обновить до последнего глобального выпуска:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 Если используете агента, завершите [обновление настройки](#обновите-qorvex) и перезапустите его. Повторите ту же задачу. Если проблема сохраняется, [откройте issue](https://github.com/TOSTES-LAB/andre_009988/issues), указав версию QORVEX, тип цели, шаги воспроизведения и вывод ошибки.

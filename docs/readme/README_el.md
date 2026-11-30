@@ -22,7 +22,7 @@
 
 [Γρήγορη εκκίνηση](#γρήγορη-εκκίνηση) · [Μελέτες περίπτωσης](#μελέτες-περίπτωσης) · [Πώς λειτουργεί το QORVEX](#πώς-λειτουργεί-το-qorvex) · [Τι μπορείς να αναλύσεις](#τι-μπορείς-να-αναλύσεις) · [Δημιουργία περιβαλλόντων RL](#build-rl-environments) · [Συχνές ερωτήσεις](#συχνές-ερωτήσεις) · [Τεκμηρίωση](#τεκμηρίωση)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -73,8 +73,11 @@
 
 Αφού εγκαταστήσεις [Node.js και npm](../reference/supported-targets.md), εκτέλεσε την εντολή από έναν έμπιστο κατάλογο έξω από το έργο που θα αναλύσεις.
 
+Η ρύθμιση του πελάτη απαιτεί διαδρομές για το Node.js και το QORVEX που παραμένουν διαθέσιμες μετά τις ενημερώσεις, καθώς και ένα εγγράψιμο πρόθεμα npm. Για εγκατάσταση Node.js σε επίπεδο συστήματος, `nvm`, `fnm` ή άλλο διαχειριστή εκδόσεων, ακολουθήστε τον [οδηγό εγκατάστασης](../getting-started/installation.md#package-runners-and-global-installation) πριν εκτελέσετε αυτές τις εντολές.
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 Επίλεξε τους agents σου, έλεγξε τις προτεινόμενες αλλαγές και ενέκρινέ τες. Η διαδικασία προσθέτει τον MCP server του QORVEX και τις αντίστοιχες οδηγίες εργασίας, κρατώντας αντίγραφα ασφαλείας των υφιστάμενων ρυθμίσεων. Στη συνέχεια, επανεκκίνησε τον agent σου.
@@ -99,7 +102,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 Το αποτέλεσμα περιλαμβάνει modules, εισαγωγές, τα όρια μεταξύ των μερών της εφαρμογής Electron και τα αντίστοιχα τεκμήρια. Αντικατάστησε τη διαδρομή με τη δική σου, για παράδειγμα `"D:/apps/example"` στα Windows.
 
-Για να εγκαταστήσεις την εντολή `qorvex` για τακτική χρήση:
+[Για να εγκαταστήσεις την εντολή `qorvex` για τακτική χρήση:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -118,10 +121,11 @@ qorvex --help
 qorvex update
 ```
 
-Αν χρησιμοποιείς `npx`, ενημέρωσε τη ρύθμιση του agent με:
+Για καθολική εγκατάσταση της τελευταίας έκδοσης και ανανέωση της ρύθμισης του agent:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [Ενημέρωση και απεγκατάσταση](../getting-started/installation.md#diagnose-update-and-remove)
@@ -211,7 +215,7 @@ npx qorvex-agents@latest setup
 <details>
 <summary><strong>Τι προσφέρει η εγκατάσταση του skill από το skills.sh;</strong></summary>
 
-Το skill παρέχει οδηγίες διερεύνησης για τον agent σου. Χρησιμοποίησε `npx qorvex-agents setup` για να καταχωρίσεις τον MCP server του QORVEX και να εγκαταστήσεις τις αντίστοιχες οδηγίες. Στη συνέχεια, επανεκκίνησε τον agent σου. Δες την [εγκατάσταση μόνο του skill](../getting-started/installation.md#skill-only-installation).
+Το skill παρέχει οδηγίες διερεύνησης για τον agent σου. Χρησιμοποίησε `npm install --global qorvex-agents` / `qorvex setup` για να καταχωρίσεις τον MCP server του QORVEX και να εγκαταστήσεις τις αντίστοιχες οδηγίες. Στη συνέχεια, επανεκκίνησε τον agent σου. Δες την [εγκατάσταση μόνο του skill](../getting-started/installation.md#skill-only-installation).
 
 </details>
 
@@ -240,10 +244,11 @@ npx qorvex-agents@latest setup
 qorvex update
 ```
 
-Για ρύθμιση agent μέσω `npx`:
+Για ανανέωση στην τελευταία καθολική έκδοση:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 Αν χρησιμοποιείς agent, ολοκλήρωσε την [ανανέωση της ρύθμισης](#ενημέρωση-του-qorvex) και επανεκκίνησέ τον. Δοκίμασε ξανά την ίδια εργασία. Αν το πρόβλημα παραμένει, [άνοιξε ένα issue](https://github.com/TOSTES-LAB/andre_009988/issues) με την έκδοση του QORVEX, τον τύπο του στόχου, τα βήματα αναπαραγωγής και την έξοδο του σφάλματος.

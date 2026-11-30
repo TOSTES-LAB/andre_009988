@@ -23,7 +23,7 @@
 
 [Mulai Cepat](#mulai-cepat) · [Contoh Penggunaan](#contoh-penggunaan) · [Cara Kerja QORVEX](#cara-kerja-qorvex) · [Hal yang Dapat Anda Analisis](#hal-yang-dapat-anda-analisis) · [Membangun lingkungan RL](#build-rl-environments) · [FAQ](#faq) · [Dokumentasi](#dokumentasi)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@ Proses penyiapan mendaftarkan QORVEX ke agen Anda dan memasang instruksi alur ke
 
 Setelah memasang [Node.js dan npm](../reference/supported-targets.md), jalankan perintah ini dari direktori tepercaya di luar proyek yang ingin Anda analisis.
 
+Penyiapan klien memerlukan jalur Node.js dan QORVEX yang tetap tersedia setelah pembaruan, serta prefiks npm yang dapat ditulisi. Jika menggunakan Node.js yang terpasang pada sistem, `nvm`, `fnm`, atau pengelola versi lain, ikuti [panduan instalasi](../getting-started/installation.md#package-runners-and-global-installation) sebelum menjalankan perintah ini.
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 Pilih agen yang ingin digunakan, tinjau perubahan yang diusulkan, lalu setujui perubahan tersebut. Proses penyiapan menambahkan server MCP QORVEX dan instruksi alur kerja yang sesuai, serta membuat cadangan konfigurasi yang sudah ada. Setelah itu, mulai ulang agen Anda.
@@ -97,7 +100,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 Hasilnya mencakup modul, impor, batas antarkomponen Electron, dan bukti yang mendasarinya. Ganti jalur tersebut dengan lokasi target Anda, misalnya `"D:/apps/example"` di Windows.
 
-Untuk memasang perintah `qorvex` agar dapat digunakan secara rutin:
+[Untuk memasang perintah `qorvex` agar dapat digunakan secara rutin:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -116,10 +119,11 @@ Untuk CLI yang dipasang melalui `npm install --global` atau `bun add --global`:
 qorvex update
 ```
 
-Jika Anda menggunakan `npx`, perbarui penyiapan agen dengan:
+Untuk memasang rilis terbaru secara global dan menyegarkan penyiapan agen:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [Pembaruan dan penghapusan instalasi](../getting-started/installation.md#diagnose-update-and-remove)
@@ -215,7 +219,7 @@ Lihat [startup dan pemecahan masalah Hopper](../getting-started/installation.md#
 <details>
 <summary><strong>Apa fungsi memasang skill dari skills.sh?</strong></summary>
 
-Skill tersebut menyediakan instruksi investigasi untuk agen Anda. Gunakan `npx qorvex-agents setup` untuk mendaftarkan server MCP QORVEX dan memasang instruksi yang sesuai, lalu mulai ulang agen Anda.
+Skill tersebut menyediakan instruksi investigasi untuk agen Anda. Gunakan `npm install --global qorvex-agents` / `qorvex setup` untuk mendaftarkan server MCP QORVEX dan memasang instruksi yang sesuai, lalu mulai ulang agen Anda.
 
 Lihat [instalasi khusus skill](../getting-started/installation.md#skill-only-installation).
 
@@ -246,10 +250,11 @@ Untuk CLI yang dipasang melalui `npm install --global` atau `bun add --global`:
 qorvex update
 ```
 
-Untuk penyiapan agen melalui `npx`:
+Untuk menyegarkan ke rilis global terbaru:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 Jika Anda menggunakan agen, selesaikan [pembaruan penyiapan](#perbarui-qorvex) dan mulai ulang agen tersebut.

@@ -341,14 +341,16 @@ export const parseBflt = (
   };
 
   if (image !== null && segmentsConsistent) {
-    if (dataEnd > image.length) {
+    if (dataStart <= image.length) addSegment("text", "text.bin", 0, dataStart);
+    if (dataEnd <= image.length) {
+      addSegment("data", "data.bin", dataStart, dataEnd);
+    } else {
+      const omitted =
+        dataStart <= image.length ? "data is" : "text and data are";
       limitations.push(
-        `The data segment ends at ${hex(dataEnd)}, past the ${String(image.length)}-byte ${compressedFrom === undefined ? "file" : "inflated image"}; text and data are not served.`,
+        `The data segment ends at ${hex(dataEnd)}, past the ${String(image.length)}-byte ${compressedFrom === undefined ? "file" : "inflated image"}; ${omitted} not served.`,
       );
       complete = false;
-    } else {
-      addSegment("text", "text.bin", 0, dataStart);
-      addSegment("data", "data.bin", dataStart, dataEnd);
     }
   }
   if (image === null && compressedFrom !== undefined) {
@@ -396,15 +398,23 @@ export const parseBflt = (
       : null;
   const relocations: number[] = [];
   let outOfRange: number | null = null;
+  let tableRead = false;
   const relocEnd = relocStart + relocCount * RELOCATION_BYTES;
   if (image !== null && relocCount > 0) {
-    if (relocEnd > image.length) {
+    // The producer places the relocation table after the initialized data.
+    if (relocStart < Math.max(BFLT_HEADER_SIZE, dataStart, dataEnd)) {
+      limitations.push(
+        `The relocation table starts before the end of the data segment at ${hex(relocStart)}; relocations are not listed.`,
+      );
+      complete = false;
+    } else if (relocEnd > image.length) {
       limitations.push(
         `The relocation table [${hex(relocStart)}, ${hex(relocEnd)}) runs past the ${String(image.length)}-byte ${compressedFrom === undefined ? "file" : "inflated image"}; relocations are not listed.`,
       );
       complete = false;
     } else {
       const table = image.range(relocStart, relocEnd);
+      tableRead = true;
       outOfRange = relocLimit === null ? null : 0;
       for (let index = 0; index < relocCount; index += 1) {
         const value = u32(table, index * RELOCATION_BYTES);
@@ -421,7 +431,6 @@ export const parseBflt = (
   } else if (relocCount === 0 && !oldFormat) {
     outOfRange = 0;
   }
-  const tableRead = image !== null && relocEnd <= image.length;
   const truncated = relocations.length < relocCount && tableRead;
   if (truncated)
     limitations.push(

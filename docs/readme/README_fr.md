@@ -23,7 +23,7 @@
 
 [Démarrage rapide](#démarrage-rapide) · [Études de cas](#études-de-cas) · [Comment fonctionne QORVEX](#comment-fonctionne-qorvex) · [Ce que vous pouvez analyser](#ce-que-vous-pouvez-analyser) · [Créer des environnements RL](#build-rl-environments) · [Questions fréquentes](#questions-fréquentes) · [Documentation](#documentation)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@ Setup enregistre QORVEX auprès de votre agent et installe les instructions de w
 
 Une fois [Node.js et npm](../reference/supported-targets.md) installés, lancez cette commande depuis un répertoire de confiance en dehors du projet à analyser.
 
+La configuration du client nécessite des chemins vers Node.js et QORVEX qui restent disponibles après les mises à jour, ainsi qu’un préfixe npm accessible en écriture. Si vous utilisez Node.js installé au niveau du système, `nvm`, `fnm` ou un autre gestionnaire de versions, suivez le [guide d’installation](../getting-started/installation.md#package-runners-and-global-installation) avant d’exécuter ces commandes.
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 Choisissez vos agents, vérifiez les modifications proposées et approuvez-les. Setup ajoute le serveur MCP de QORVEX et les instructions de workflow correspondantes, et sauvegarde la configuration existante. Redémarrez ensuite votre agent.
@@ -98,7 +101,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 Le résultat comprend les modules, les imports, les frontières Electron et les preuves associées. Remplacez le chemin par votre cible, par exemple `"D:/apps/example"` sous Windows.
 
-Pour installer la commande `qorvex` pour un usage régulier :
+[Pour installer la commande `qorvex` pour un usage régulier :](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -117,10 +120,11 @@ Pour une CLI installée avec `npm install --global` ou `bun add --global` :
 qorvex update
 ```
 
-Si vous utilisez `npx`, mettez à jour la configuration de votre agent avec :
+Pour installer la dernière version globalement et actualiser la configuration de l'agent :
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [Mise à jour et désinstallation](../getting-started/installation.md#diagnose-update-and-remove)
@@ -210,7 +214,7 @@ QORVEX lance Hopper lorsqu'une opération en a besoin. Sous macOS, une boîte de
 <details>
 <summary><strong>Que fait l'installation du skill depuis skills.sh ?</strong></summary>
 
-Le skill fournit des instructions d'investigation à votre agent. Utilisez `npx qorvex-agents setup` pour enregistrer le serveur MCP de QORVEX et installer les instructions correspondantes, puis redémarrez votre agent. Consultez [l'installation du skill seul](../getting-started/installation.md#skill-only-installation).
+Le skill fournit des instructions d'investigation à votre agent. Utilisez `npm install --global qorvex-agents` / `qorvex setup` pour enregistrer le serveur MCP de QORVEX et installer les instructions correspondantes, puis redémarrez votre agent. Consultez [l'installation du skill seul](../getting-started/installation.md#skill-only-installation).
 
 </details>
 
@@ -239,10 +243,11 @@ Pour une CLI installée avec `npm install --global` ou `bun add --global` :
 qorvex update
 ```
 
-Pour une configuration d'agent via `npx` :
+Pour actualiser avec la dernière version globale :
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 Si vous utilisez un agent, terminez l'[actualisation de la configuration](#mettre-à-jour-qorvex) et redémarrez-le. Relancez la même tâche. Si le problème persiste, [ouvrez une issue](https://github.com/TOSTES-LAB/andre_009988/issues) en indiquant votre version de QORVEX, le type de cible, les étapes pour reproduire le problème et la sortie d'erreur.

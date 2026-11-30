@@ -131,6 +131,8 @@ their per-call budgets (`max_file_bytes`, entry, depth and decoded-byte budgets,
 `inspect_erlang_beam` report it too. The per-page symbol-name text allowance of `inspect_elf_unwind_ranges` is a fixed allowance (`details.refusal.kind` `fixed_ceiling`); its `narrowing` asks for a smaller page `limit` or paging with `offset`. `inspect_erlang_beam` accepts `max_table_rows` (export,
 import and lambda rows combined; default 65,536, at most 1,048,576).
 
+`inspect_python_pyc` reports `details.limit` for each of its per-call budgets (`max_file_bytes`, `max_objects`, `max_depth` and `max_string_bytes`). When a pyc limit is the product of two budgets (`max_objects` and `max_depth`), the refusal lists them in `details.related_parameters` instead.
+
 ### Native table structure budget
 
 `inspect_elf_unwind_ranges`, `inspect_macho_function_starts`, `inspect_kernel_module`, `inspect_elf_debug_link`,
@@ -805,8 +807,9 @@ one domain-owned default policy. See [.NET bundles](../dotnet-bundles.md),
 [wxapkg](../wxapkg.md), [tar](../tar-archives.md),
 [Android sparse images](../guides/firmware/android-sparse-image.md),
 [Android vbmeta](../guides/firmware/android-vbmeta.md),
-[media asset headers](../media-asset-headers.md) and
-[Android DTBO partition images](../android-dtbo.md) for format semantics.
+[media asset headers](../media-asset-headers.md),
+[Android DTBO partition images](../android-dtbo.md) and
+[Kubernetes audit logs](../guides/artifacts/kubernetes-audit-logs.md) for format semantics.
 
 `artifact_limits.kubernetes_audit_log.line_bytes` sets the largest audit JSON
 record inspected from the log (default 4 MiB, range 1 byte to 16 MiB). The

@@ -658,3 +658,84 @@ cliTest(
     });
   },
 );
+
+cliTest(
+  "project uninstall removes the qorvex row from the selected Amp workspace settings",
+  async ({ cli }) => {
+    const root = await createTestTempDirectory("qorvex-amp-project-uninstall-");
+    const home = join(root, "home");
+    const project = join(root, "selected");
+    await mkdir(join(project, ".git"), { recursive: true });
+    const workspace = join(project, ".amp", "settings.json");
+    const peer = { command: "unrelated", args: ["mcp"] };
+    const original = await put(workspace, {
+      "amp.mcpServers": {
+        qorvex: { command: "npx", args: ["-y", "qorvex-agents", "mcp"] },
+        peer,
+      },
+    });
+
+    const result = await cli.run({
+      arguments: ["uninstall", "--project", project, "--json"],
+      environment: await registrationEnvironment(home),
+      cwd: root,
+    });
+    expect(result.exitCode, result.stdout).toBe(0);
+    expect(result.json).toMatchObject({
+      status: "complete",
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          name: "amp",
+          status: "removed",
+          configuration_path: workspace,
+        }),
+      ]),
+    });
+    expect(JSON.parse(await readFile(workspace, "utf8"))).toEqual({
+      "amp.mcpServers": { peer },
+    });
+    expect(await readFile(`${workspace}.qorvex.backup`, "utf8")).toBe(original);
+  },
+);
+
+cliTest(
+  "project uninstall removes owned Devin entries from the selected project's .devin files (#15041)",
+  async ({ cli }) => {
+    const root = await createTestTempDirectory("qorvex-project-uninstall-devin-");
+    const project = join(root, "project");
+    await mkdir(join(project, ".git"), { recursive: true });
+    const devinRegistration = {
+      command: "npx",
+      args: ["-y", "qorvex-agents", "mcp"],
+    };
+    const peer = { command: "unrelated", args: ["mcp"] };
+    const sharedPath = join(project, ".devin", "mcp_config.json");
+    const localPath = join(project, ".devin", "mcp_config.local.json");
+    const shared = await put(sharedPath, {
+      mcpServers: { qorvex: devinRegistration, peer },
+    });
+    const local = await put(localPath, {
+      mcpServers: { qorvex: devinRegistration },
+    });
+    const result = await cli.run({
+      arguments: ["uninstall", "--project", project, "--json"],
+      environment: await registrationEnvironment(join(root, "home")),
+      cwd: root,
+    });
+    expect(result.exitCode, result.stdout).toBe(0);
+    expect(result.json).toMatchObject({
+      status: "complete",
+      items: expect.arrayContaining([
+        expect.objectContaining({ name: "devin", status: "removed" }),
+      ]),
+    });
+    expect(JSON.parse(await readFile(sharedPath, "utf8"))).toEqual({
+      mcpServers: { peer },
+    });
+    expect(JSON.parse(await readFile(localPath, "utf8"))).toEqual({
+      mcpServers: {},
+    });
+    expect(await readFile(`${sharedPath}.qorvex.backup`, "utf8")).toBe(shared);
+    expect(await readFile(`${localPath}.qorvex.backup`, "utf8")).toBe(local);
+  },
+);

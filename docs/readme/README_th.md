@@ -23,7 +23,7 @@
 
 [เริ่มต้นอย่างรวดเร็ว](#เริ่มต้นอย่างรวดเร็ว) · [ตัวอย่างการใช้งาน](#ตัวอย่างการใช้งาน) · [QORVEX ทำงานอย่างไร](#qorvex-ทำงานอย่างไร) · [สิ่งที่วิเคราะห์ได้](#สิ่งที่วิเคราะห์ได้) · [สร้างสภาพแวดล้อม RL](#build-rl-environments) · [คำถามที่พบบ่อย](#คำถามที่พบบ่อย) · [เอกสาร](#เอกสาร)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@ QORVEX เชื่อมเอเจนต์ของคุณกับเค�
 
 เมื่อติดตั้ง [Node.js และ npm](../reference/supported-targets.md) แล้ว ให้รันคำสั่งนี้จากไดเรกทอรีที่เชื่อถือได้ภายนอกโครงการที่ต้องการวิเคราะห์
 
+การตั้งค่าไคลเอนต์ต้องใช้พาธของ Node.js และ QORVEX ที่ยังคงใช้งานได้หลังการอัปเดต รวมถึงพรีฟิกซ์ npm ที่เขียนได้ หากใช้ Node.js ที่ติดตั้งในระดับระบบ, `nvm`, `fnm` หรือตัวจัดการเวอร์ชันอื่น ให้ทำตาม[คู่มือการติดตั้ง](../getting-started/installation.md#package-runners-and-global-installation)ก่อนเรียกใช้คำสั่งเหล่านี้
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 เลือกเอเจนต์ ตรวจสอบการเปลี่ยนแปลงที่เสนอ แล้วอนุมัติ ขั้นตอนตั้งค่าจะเพิ่มเซิร์ฟเวอร์ MCP ของ QORVEX และคำแนะนำการทำงานที่ตรงกัน พร้อมสำรองการตั้งค่าที่มีอยู่ จากนั้นเริ่มเอเจนต์ใหม่
@@ -97,7 +100,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 ผลลัพธ์ประกอบด้วยโมดูล การนำเข้า ขอบเขตของ Electron และหลักฐาน แทนที่พาธด้วยเป้าหมายของคุณ เช่น `"D:/apps/example"` บน Windows
 
-หากต้องการติดตั้งคำสั่ง `qorvex` สำหรับใช้งานเป็นประจำ:
+[หากต้องการติดตั้งคำสั่ง `qorvex` สำหรับใช้งานเป็นประจำ:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -116,10 +119,11 @@ qorvex --help
 qorvex update
 ```
 
-หากใช้ `npx` ให้อัปเดตการตั้งค่าเอเจนต์ด้วย:
+หากต้องการติดตั้งรุ่นล่าสุดแบบโกลบอลและรีเฟรชการตั้งค่าเอเจนต์:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [อัปเดตและถอนการติดตั้ง](../getting-started/installation.md#diagnose-update-and-remove)
@@ -209,7 +213,7 @@ QORVEX เริ่ม Hopper เมื่อการดำเนินกา�
 <details>
 <summary><strong>การติดตั้งสกิลจาก skills.sh ทำอะไร?</strong></summary>
 
-สกิลให้คำแนะนำการตรวจสอบแก่เอเจนต์ ใช้ `npx qorvex-agents setup` เพื่อลงทะเบียนเซิร์ฟเวอร์ MCP ของ QORVEX และติดตั้งคำแนะนำที่ตรงกัน แล้วเริ่มเอเจนต์ใหม่ ดู[การติดตั้งเฉพาะสกิล](../getting-started/installation.md#skill-only-installation)
+สกิลให้คำแนะนำการตรวจสอบแก่เอเจนต์ ใช้ `npm install --global qorvex-agents` / `qorvex setup` เพื่อลงทะเบียนเซิร์ฟเวอร์ MCP ของ QORVEX และติดตั้งคำแนะนำที่ตรงกัน แล้วเริ่มเอเจนต์ใหม่ ดู[การติดตั้งเฉพาะสกิล](../getting-started/installation.md#skill-only-installation)
 
 </details>
 
@@ -238,10 +242,11 @@ QORVEX วิเคราะห์เป้าหมายบนเครื่�
 qorvex update
 ```
 
-สำหรับการตั้งค่าเอเจนต์ผ่าน `npx`:
+หากต้องการรีเฟรชเป็นรุ่นโกลบอลล่าสุด:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 หากใช้เอเจนต์ ให้ทำ[การปรับปรุงการตั้งค่า](#อัปเดต-qorvex) ให้เสร็จแล้วเริ่มเอเจนต์ใหม่ ลองงานเดิมอีกครั้ง หากยังพบปัญหา ให้[เปิด issue](https://github.com/TOSTES-LAB/andre_009988/issues) พร้อมระบุรุ่น QORVEX ประเภทเป้าหมาย ขั้นตอนทำให้เกิดปัญหา และข้อความข้อผิดพลาด

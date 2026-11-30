@@ -23,7 +23,7 @@
 
 [Jaldi shuru karein](#jaldi-shuru-karein) · [Amli misaalein](#amli-misaalein) · [QORVEX kaise kaam karta hai](#qorvex-kaise-kaam-karta-hai) · [Kya kuch analyze kar sakte hain](#kya-kuch-analyze-kar-sakte-hain) · [RL environments banayein](#build-rl-environments) · [FAQ](#faq) · [Documentation](#documentation)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -73,8 +73,11 @@ Setup QORVEX ko aapke agent ke saath register karta hai aur uske mutabiq workflo
 
 [Node.js aur npm](../reference/supported-targets.md) install karne ke baad yeh command target project se bahar kisi bharosemand directory mein chalayein.
 
+Client setup ke liye Node.js aur QORVEX ke aise paths chahiye jo updates ke baad bhi dastiyab rahen, saath hi likhne ke qabil npm prefix bhi. System par install kiye gaye Node.js, `nvm`, `fnm`, ya kisi aur version manager ke liye, in commands se pehle [installation guide](../getting-started/installation.md#package-runners-and-global-installation) par amal karein.
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 Apne agents select karein, proposed changes dekhein aur approve karein. Setup
@@ -103,7 +106,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 Natije mein modules, imports, Electron boundaries aur unke saboot milte hain.
 Path ko apne target se badlein, jaise Windows par `"D:/apps/example"`.
 
-Rozmarra use ke liye `qorvex` command install karne ke liye:
+[Rozmarra use ke liye `qorvex` command install karne ke liye:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -124,10 +127,11 @@ Agar CLI `npm install --global` ya `bun add --global` se install ki hai:
 qorvex update
 ```
 
-Agar aap `npx` use karte hain to agent setup is tarah update karein:
+Latest release ko globally install karke agent setup refresh karne ke liye:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [Update aur uninstall](../getting-started/installation.md#diagnose-update-and-remove)
@@ -246,7 +250,7 @@ dekhein.
 
 Skill aapke agent ko jaanch karne ki instructions deti hai. QORVEX ka MCP server
 register karne aur matching instructions install karne ke liye
-`npx qorvex-agents setup` use karein, phir agent restart karein.
+`npm install --global qorvex-agents` / `qorvex setup` use karein, phir agent restart karein.
 [Sirf skill ki installation](../getting-started/installation.md#skill-only-installation) dekhein.
 
 </details>
@@ -280,10 +284,11 @@ Agar CLI `npm install --global` ya `bun add --global` se install ki hai:
 qorvex update
 ```
 
-`npx` se agent setup ke liye:
+Latest global release par refresh karne ke liye:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 Agar agent use kar rahe hain to [setup refresh](#qorvex-update-karein) complete

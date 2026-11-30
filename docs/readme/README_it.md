@@ -23,7 +23,7 @@
 
 [Avvio rapido](#avvio-rapido) · [Showcase](#showcase) · [Come funziona QORVEX](#come-funziona-qorvex) · [Cosa puoi analizzare](#cosa-puoi-analizzare) · [Creare ambienti RL](#build-rl-environments) · [FAQ](#faq) · [Documentazione](#documentazione)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@ La configurazione registra QORVEX con il tuo agente e installa le istruzioni di 
 
 Dopo aver installato [Node.js e npm](../reference/supported-targets.md), esegui questo comando da una directory attendibile esterna al progetto da analizzare.
 
+La configurazione del client richiede percorsi di Node.js e QORVEX che restino disponibili dopo gli aggiornamenti, oltre a un prefisso npm scrivibile. Se usi Node.js installato a livello di sistema, `nvm`, `fnm` o un altro gestore di versioni, segui la [guida all’installazione](../getting-started/installation.md#package-runners-and-global-installation) prima di eseguire questi comandi.
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 Scegli i tuoi agenti, rivedi le modifiche proposte e approvale. La configurazione aggiunge il server MCP di QORVEX e le istruzioni di workflow corrispondenti, con backup della configurazione esistente. Riavvia quindi il tuo agente.
@@ -98,7 +101,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 Il risultato include moduli, import, confini Electron e le relative prove. Sostituisci il percorso con il tuo bersaglio, ad esempio `"D:/apps/example"` su Windows.
 
-Per installare il comando `qorvex` per un uso regolare:
+[Per installare il comando `qorvex` per un uso regolare:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -117,10 +120,11 @@ Per una CLI installata con `npm install --global` o `bun add --global`:
 qorvex update
 ```
 
-Se usi `npx`, aggiorna la configurazione del tuo agente con:
+Per installare l'ultima versione a livello globale e aggiornare la configurazione dell'agente:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [Aggiornamento e disinstallazione](../getting-started/installation.md#diagnose-update-and-remove)
@@ -210,7 +214,7 @@ QORVEX avvia Hopper quando un'operazione ne ha bisogno. Su macOS, una finestra d
 <details>
 <summary><strong>Cosa fa l'installazione dello skill da skills.sh?</strong></summary>
 
-Lo skill fornisce istruzioni di indagine per il tuo agente. Usa `npx qorvex-agents setup` per registrare il server MCP di QORVEX e installare le istruzioni corrispondenti, quindi riavvia il tuo agente. Vedi [installazione solo skill](../getting-started/installation.md#skill-only-installation).
+Lo skill fornisce istruzioni di indagine per il tuo agente. Usa `npm install --global qorvex-agents` / `qorvex setup` per registrare il server MCP di QORVEX e installare le istruzioni corrispondenti, quindi riavvia il tuo agente. Vedi [installazione solo skill](../getting-started/installation.md#skill-only-installation).
 
 </details>
 
@@ -239,10 +243,11 @@ Per una CLI installata con `npm install --global` o `bun add --global`:
 qorvex update
 ```
 
-Per la configurazione dell'agente tramite `npx`:
+Per aggiornare all'ultima versione globale:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 Se stai usando un agente, completa l'[aggiornamento della configurazione](#aggiorna-qorvex) e riavvialo. Riprova lo stesso task. Se il problema persiste, [apri un issue](https://github.com/TOSTES-LAB/andre_009988/issues) con la tua versione di QORVEX, il tipo di bersaglio, i passaggi per riprodurlo e l'output di errore.

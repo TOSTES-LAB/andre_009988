@@ -23,7 +23,7 @@
 
 [クイックスタート](#クイックスタート) · [事例](#事例) · [QORVEX の仕組み](#qorvex-の仕組み) · [分析できる対象](#分析できる対象) · [RL 環境を構築する](#build-rl-environments) · [よくある質問](#よくある質問) · [ドキュメント](#ドキュメント)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@ QORVEX はエージェントを分析ツールにつなぎ、ネイティブバ�
 
 [Node.js と npm](../reference/supported-targets.md) をインストールしてから、解析対象のプロジェクト外にある信頼できるディレクトリで次のコマンドを実行します。
 
+クライアントのセットアップには、更新後も利用できる Node.js と QORVEX のパス、および書き込み可能な npm プレフィックスが必要です。システムにインストールされた Node.js、`nvm`、`fnm`、または別のバージョン管理ツールを使用する場合は、これらのコマンドを実行する前に[インストールガイド](../getting-started/installation.md#package-runners-and-global-installation)に従ってください。
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 使うエージェントを選び、予定されている変更を確認して承認してください。セットアップは QORVEX の MCP サーバーと対応するワークフローの手順を追加し、既存の設定をバックアップします。完了後にエージェントを再起動してください。
@@ -97,7 +100,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 結果にはモジュール、インポート、Electron の境界と、それらの根拠が含まれます。パスは対象に合わせて変更してください。Windows では、たとえば `"D:/apps/example"` を指定します。
 
-日常的に使う場合は、`qorvex` コマンドをインストールできます。
+[日常的に使う場合は、`qorvex` コマンドをインストールできます。](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -116,10 +119,11 @@ qorvex --help
 qorvex update
 ```
 
-`npx` を使っている場合は、次のコマンドでエージェントの設定を更新します。
+最新版をグローバルにインストールし、エージェントの設定を更新するには:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [更新とアンインストール](../getting-started/installation.md#diagnose-update-and-remove)
@@ -211,7 +215,7 @@ QORVEX は必要な操作の際に Hopper を起動します。macOS では、�
 <details>
 <summary><strong>skills.sh からスキルをインストールすると何ができますか？</strong></summary>
 
-スキルはエージェントに調査の手順を提供します。`npx qorvex-agents setup` で QORVEX の MCP サーバーを登録し、対応する手順をインストールしてから、エージェントを再起動してください。[スキルのみのインストール](../getting-started/installation.md#skill-only-installation)を参照してください。
+スキルはエージェントに調査の手順を提供します。`npm install --global qorvex-agents` / `qorvex setup` で QORVEX の MCP サーバーを登録し、対応する手順をインストールしてから、エージェントを再起動してください。[スキルのみのインストール](../getting-started/installation.md#skill-only-installation)を参照してください。
 
 </details>
 
@@ -240,10 +244,11 @@ npm でインストールした CLI の場合：
 qorvex update
 ```
 
-`npx` でエージェントを設定している場合：
+最新のグローバル版に更新するには：
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 エージェントを使っている場合は、[設定の更新](#qorvex-を更新する)を完了し、再起動してください。同じタスクをもう一度試し、問題が続く場合は [issue を作成](https://github.com/TOSTES-LAB/andre_009988/issues)して、QORVEX のバージョン、対象の種類、再現手順、エラー出力を記載してください。

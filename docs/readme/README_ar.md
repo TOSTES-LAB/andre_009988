@@ -23,7 +23,7 @@
 
 [البدء السريع](#البدء-السريع) · [دراسات الحالة](#دراسات-الحالة) · [كيف يعمل QORVEX](#كيف-يعمل-qorvex) · [ما الذي يمكنك تحليله](#ما-الذي-يمكنك-تحليله) · [إنشاء بيئات التعلم المعزز](#build-rl-environments) · [الأسئلة الشائعة](#الأسئلة-الشائعة) · [التوثيق](#التوثيق)
 
-<code>npx qorvex-agents setup</code>
+<a href="../getting-started/installation.md#user-owned-npm-installation"><code>npm install --global qorvex-agents</code></a> · <code>qorvex setup</code>
 
 </div>
 
@@ -71,8 +71,11 @@
 
 بعد تثبيت [Node.js وnpm](../reference/supported-targets.md)، شغّل الأمر التالي من مجلد موثوق خارج المشروع الذي تريد تحليله.
 
+يتطلب إعداد العميل مسارات إلى Node.js وREA تظل متاحة بعد التحديثات، بالإضافة إلى بادئة npm قابلة للكتابة. عند استخدام Node.js المثبت على مستوى النظام أو `nvm` أو `fnm` أو مدير إصدارات آخر، اتبع [دليل التثبيت](../getting-started/installation.md#package-runners-and-global-installation) قبل تنفيذ هذه الأوامر.
+
 ```bash
-npx qorvex-agents setup
+npm install --global qorvex-agents
+qorvex setup
 ```
 
 اختر الوكلاء، وراجع التغييرات المقترحة، ثم وافق عليها. يضيف الإعداد خادم MCP الخاص بـ QORVEX وتعليمات سير العمل المطابقة، مع الاحتفاظ بنسخ احتياطية من الإعدادات الموجودة. أعد تشغيل وكيلك بعد ذلك.
@@ -97,7 +100,7 @@ npx -y qorvex-agents@latest analyze-javascript-application /absolute/path/to/app
 
 تتضمن النتيجة الوحدات وعمليات الاستيراد وحدود Electron والأدلة المتعلقة بها. استبدل المسار بمسار هدفك، مثل `"D:/apps/example"` على Windows.
 
-لتثبيت أمر `qorvex` للاستخدام المعتاد:
+[لتثبيت أمر `qorvex` للاستخدام المعتاد:](../getting-started/installation.md#user-owned-npm-installation)
 
 ```bash
 npm install --global qorvex-agents
@@ -116,10 +119,11 @@ qorvex --help
 qorvex update
 ```
 
-إذا كنت تستخدم `npx`، فحدّث إعداد وكيلك بالأمر التالي:
+لتثبيت أحدث إصدار بشكل عام وتحديث إعداد الوكيل:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 [التحديث وإلغاء التثبيت](../getting-started/installation.md#diagnose-update-and-remove)
@@ -211,7 +215,7 @@ npx qorvex-agents@latest setup
 <details>
 <summary><strong>ماذا يفعل تثبيت المهارة من skills.sh؟</strong></summary>
 
-توفّر المهارة تعليمات الاستقصاء لوكيلك. استخدم `npx qorvex-agents setup` لتسجيل خادم MCP الخاص بـ QORVEX وتثبيت التعليمات المطابقة، ثم أعد تشغيل وكيلك. راجع [تثبيت المهارة وحدها](../getting-started/installation.md#skill-only-installation).
+توفّر المهارة تعليمات الاستقصاء لوكيلك. استخدم `npm install --global qorvex-agents` / `qorvex setup` لتسجيل خادم MCP الخاص بـ QORVEX وتثبيت التعليمات المطابقة، ثم أعد تشغيل وكيلك. راجع [تثبيت المهارة وحدها](../getting-started/installation.md#skill-only-installation).
 
 </details>
 
@@ -240,10 +244,11 @@ npx qorvex-agents@latest setup
 qorvex update
 ```
 
-لإعداد الوكيل عبر `npx`:
+للتحديث إلى أحدث إصدار عام:
 
 ```bash
-npx qorvex-agents@latest setup
+npm install --global qorvex-agents@latest
+qorvex setup
 ```
 
 إذا كنت تستخدم وكيلًا، فأكمل [تحديث الإعداد](#تحديث-qorvex) وأعد تشغيله. أعد محاولة المهمة نفسها. إذا استمرت المشكلة، [افتح issue](https://github.com/TOSTES-LAB/andre_009988/issues) يتضمن إصدار QORVEX، ونوع الهدف، وخطوات إعادة الإنتاج، ومخرجات الخطأ.

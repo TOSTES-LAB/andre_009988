@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "qorvex-agents@6.10.1",
+        "qorvex-agents@7.0.0",
         "mcp"
       ]
     }
