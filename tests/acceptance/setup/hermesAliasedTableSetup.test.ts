@@ -193,6 +193,8 @@ cliTest(
       args,
       env: { HOPPER_LAUNCHER_PATH: process.execPath },
       enabled: true,
+      // An hour exceeds QORVEX's tool-call recommendation, so doctor keeps it.
+      timeout: 3600,
     };
     const defaults = { qorvex: entry, other: { command: "other-server" } };
     const original =

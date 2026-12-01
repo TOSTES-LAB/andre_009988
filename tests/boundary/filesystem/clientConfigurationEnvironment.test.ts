@@ -117,7 +117,7 @@ it("preserves owner-parsed registration facts and revalidates later inspections"
         command: "npx",
         args: ["-y", "qorvex-agents@6.6.0", "mcp"],
         env: environment,
-        startupTimeoutMs: MCP_STARTUP_POLICY.kimiStartupTimeoutMs,
+        startupTimeoutMs: MCP_STARTUP_POLICY.clientStartupTimeoutMs,
         toolTimeoutMs: 450_000,
       },
     },
@@ -162,7 +162,8 @@ it("preserves owner-parsed registration facts and revalidates later inspections"
     ),
   ).toEqual({ status: "already_current" });
   providerTimeoutMs = 1_000_000;
-  // Revalidate the budget while preserving the caller's positive timeout.
+  // A later inspection revalidates the budget: the configured 450000 ms no
+  // longer covers it, so setup would raise toolTimeoutMs.
   expect(
     await inspectClientConfiguration(
       client,
@@ -170,7 +171,7 @@ it("preserves owner-parsed registration facts and revalidates later inspections"
       staleOwnedCommand,
       resolveBudget,
     ),
-  ).toEqual({ status: "already_current" });
+  ).toEqual({ status: "update", backupPath: `${configPath}.qorvex.backup` });
   expect(observedBudgets.has(providerTimeoutMs)).toBe(true);
   expect(await readFile(configPath, "utf8")).toBe(original);
   await expect(access(`${configPath}.qorvex.backup`)).rejects.toMatchObject({
@@ -683,7 +684,29 @@ it.each(
     );
     if (!overridden.ok) throw overridden.error;
     expect(overridden.value.unresolvedSettings.size).toBe(0);
-    expect(overridden.value.timeoutInputs).toBeDefined();
+    const defaults = {
+      analysisProvider: "auto",
+      ghidraStartupTimeoutMs: 330_000,
+      hopperStartupTimeoutMs: 120_000,
+    };
+    expect(overridden.value.timeoutInputs).toEqual(
+      {
+        QORVEX_ANALYSIS_PROVIDER: { ...defaults, analysisProvider: "ghidra" },
+        QORVEX_GHIDRA_DECOMPILE_TIMEOUT_SECONDS: {
+          ...defaults,
+          ghidraDecompileTimeoutMs: 17_000_000,
+        },
+        QORVEX_GHIDRA_STARTUP_TIMEOUT_MS: {
+          ...defaults,
+          ghidraStartupTimeoutMs: 17_000,
+        },
+        QORVEX_HOPPER_STARTUP_TIMEOUT_MS: {
+          ...defaults,
+          hopperStartupTimeoutMs: 17_000,
+        },
+        QORVEX_JEB_MCP_TIMEOUT_MS: { ...defaults, jebMcpTimeoutMs: 17_000 },
+      }[setting],
+    );
   },
 );
 

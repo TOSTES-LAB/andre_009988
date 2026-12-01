@@ -1,8 +1,6 @@
 import { HOST_PLATFORM } from "../../../src/platform/HostPlatform.js";
-import { constants as fsConstants } from "node:fs";
 import {
   chmod,
-  copyFile,
   lstat,
   mkdir,
   readFile,
@@ -16,9 +14,9 @@ import { parse as parseToml } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse as parseJsonc } from "jsonc-parser";
 
+import { uninstallFileSystem } from "../../support/uninstallFileSystem.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { npmCmdShim } from "../../fixtures/npmCmdShim.js";
-import { ClientConfigurationPublication } from "../../../src/application/ClientConfigurationPublication.js";
 import { clearClientLocationEnvironment } from "../../fixtures/clientEnvironment.js";
 import { supportedClients } from "../../../src/application/SupportedClients.js";
 import { supportedClientRegistrationProfile } from "../../fixtures/clientRegistrationProfile.js";
@@ -225,14 +223,23 @@ describe("client configuration filesystem lifecycle", () => {
         ["qorvex", "mcp"],
       ),
     ).toMatchObject({ status: "configured" });
-    const configured = await readFile(configPath, "utf8");
-    expect(configured).toContain('model = "gpt-5"');
-    expect(configured).toContain("[mcp_servers.qorvex]");
-    expect(configured).toContain('command = "qorvex"');
-    expect(configured).toContain("startup_timeout_sec = 30");
-    expect(configured).toContain("tool_timeout_sec = 450");
-    expect(configured).toContain('GHIDRA_INSTALL_DIR = "/opt/ghidra"');
-    expect(configured).toContain('JAVA_HOME = "/opt/jdk-21"');
+    expect(parseToml(await readFile(configPath, "utf8"))).toEqual({
+      model: "gpt-5",
+      mcp_servers: {
+        other: { command: "other" },
+        qorvex: {
+          command: "qorvex",
+          args: ["mcp"],
+          startup_timeout_sec: 30,
+          tool_timeout_sec: 450,
+          env: {
+            HOPPER_LAUNCHER_PATH: "/Hopper Path",
+            GHIDRA_INSTALL_DIR: "/opt/ghidra",
+            JAVA_HOME: "/opt/jdk-21",
+          },
+        },
+      },
+    });
     expect(
       await configureClientConfiguration(
         {
@@ -301,37 +308,51 @@ describe("Codex MCP tool deadlines", () => {
         ["qorvex", "mcp"],
       ),
     ).toMatchObject({ status: "configured" });
-    expect(await readFile(configPath, "utf8")).toContain(
-      "tool_timeout_sec = 2821",
-    );
-    expect(await readFile(configPath, "utf8")).toContain(
-      'QORVEX_GHIDRA_STARTUP_TIMEOUT_MS = "2700001"',
-    );
+    expect(parseToml(await readFile(configPath, "utf8"))).toEqual({
+      mcp_servers: {
+        qorvex: {
+          command: "qorvex",
+          args: ["mcp"],
+          startup_timeout_sec: 30,
+          tool_timeout_sec: 2821,
+          env: { QORVEX_GHIDRA_STARTUP_TIMEOUT_MS: "2700001" },
+        },
+      },
+    });
   });
 
-  it("preserves positive caller-selected Codex startup and tool deadlines", async () => {
+  it("raises shorter caller-selected Codex deadlines and keeps longer ones", async () => {
     const home = await createTestTempDirectory("qorvex-codex-custom-timeout-");
     const configPath = join(home, ".codex/config.toml");
     await mkdir(dirname(configPath), { recursive: true });
     await writeFile(
       configPath,
-      '[mcp_servers.qorvex]\ncommand = "npx"\nargs = ["-y", "qorvex-agents@6.1.0", "mcp"]\nstartup_timeout_sec = 5\ntool_timeout_sec = 10\n',
+      '[mcp_servers.qorvex]\ncommand = "npx"\nargs = ["-y", "qorvex-agents@6.1.0", "mcp"]\nstartup_timeout_sec = 5\ntool_timeout_sec = 4500\n',
     );
+    const codex = {
+      name: "codex",
+      registrationProfile: supportedClientRegistrationProfile("codex"),
+      configPath,
+      format: "toml",
+    } as const;
     expect(
-      await configureClientConfiguration(
-        {
-          name: "codex",
-          registrationProfile: supportedClientRegistrationProfile("codex"),
-          configPath,
-          format: "toml",
-        },
-        {},
-        ["qorvex", "mcp"],
-      ),
+      await configureClientConfiguration(codex, {}, ["qorvex", "mcp"]),
     ).toMatchObject({ status: "configured" });
-    const configured = await readFile(configPath, "utf8");
-    expect(configured).toContain("startup_timeout_sec = 5");
-    expect(configured).toContain("tool_timeout_sec = 10");
+    // The 5-second startup deadline is raised to QORVEX's 30 seconds; the
+    // caller's 4500-second tool deadline already covers 450 and is kept.
+    expect(parseToml(await readFile(configPath, "utf8"))).toEqual({
+      mcp_servers: {
+        qorvex: {
+          command: "qorvex",
+          args: ["mcp"],
+          startup_timeout_sec: 30,
+          tool_timeout_sec: 4500,
+        },
+      },
+    });
+    expect(
+      await configureClientConfiguration(codex, {}, ["qorvex", "mcp"]),
+    ).toEqual({ status: "unchanged" });
   });
 });
 
@@ -1168,7 +1189,7 @@ describe("Grok Build scalar and nested values", () => {
     await mkdir(dirname(configPath), { recursive: true });
     await writeFile(
       configPath,
-      'mcp_servers = { qorvex.command = "npx", qorvex.args = ["-y", "qorvex-agents@6.1.0", "mcp"], qorvex.startup_timeout_sec = 10 }\n',
+      'mcp_servers = { qorvex.command = "npx", qorvex.args = ["-y", "qorvex-agents@6.1.0", "mcp"], qorvex.startup_timeout_sec = 45 }\n',
     );
     expect(
       await configureClientConfiguration(
@@ -1186,7 +1207,7 @@ describe("Grok Build scalar and nested values", () => {
     expect(configured).not.toMatch(/^\[mcp_servers\.qorvex\]$/mu);
     expect(parseToml(configured)).toMatchObject({
       mcp_servers: {
-        qorvex: { command: "qorvex", args: ["mcp"], startup_timeout_sec: 10 },
+        qorvex: { command: "qorvex", args: ["mcp"], startup_timeout_sec: 45 },
       },
     });
   });
@@ -2313,14 +2334,8 @@ describe("skill root client identifier labels", () => {
 });
 
 const testFileSystem: UninstallFileSystem = {
-  readText: (path) => readFile(path, "utf8"),
-  copy: (source, destination) =>
-    copyFile(source, destination, fsConstants.COPYFILE_EXCL),
-  publishConfiguration: (path, contents, original) =>
-    ClientConfigurationPublication.write(path, contents, original),
-  stat: (path) => lstat(path),
-  realpath: (path) => realpath(path),
-  remove: (path) => rm(path, { recursive: true }),
+  ...uninstallFileSystem,
+  realpath,
 };
 
 const uninstallFixture = async (): Promise<{

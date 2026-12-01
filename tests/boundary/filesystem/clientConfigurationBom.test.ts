@@ -242,7 +242,13 @@ it.each(["", "\n  \n", "\uFEFF"])(
       backupPath: `${client.configPath}.qorvex.backup`,
     });
     expect(JSON.parse(await readFile(client.configPath, "utf8"))).toEqual({
-      mcpServers: { qorvex: clientRegistrationEntry(client.format, command, {}) },
+      mcpServers: {
+        qorvex: {
+          ...clientRegistrationEntry(client.format, command, {}),
+          // Antigravity's per-server tool deadline, raised to QORVEX's 450 s.
+          timeoutSeconds: 450,
+        },
+      },
     });
     expect(await inspectClientConfiguration(client, {}, command)).toEqual({
       status: "already_current",

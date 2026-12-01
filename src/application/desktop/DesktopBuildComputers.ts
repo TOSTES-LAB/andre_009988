@@ -134,10 +134,11 @@ export interface BuildComputerSteps {
   readonly turns: DesktopBuildTurns;
 }
 
-const unknownComputer = (operation: string) =>
+/** A computer_id that names no build computer this QORVEX server holds. */
+export const unknownComputer = (operation: string): AnalysisInputError =>
   new AnalysisInputError(operation, {
-    userMessage:
-      "No build computer has this id in this QORVEX server; start one with start_build_computer.",
+    userMessage: "No build computer has this id in this QORVEX server.",
+    remediationAction: "Start one with start_build_computer.",
     conformsToInputContract: true,
   });
 
