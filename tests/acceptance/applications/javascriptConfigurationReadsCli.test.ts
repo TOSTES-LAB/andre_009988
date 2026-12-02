@@ -53,6 +53,7 @@ cliTest.for(["CLI", "stdio MCP"] as const)(
       ["environment", "QORVEX_ENDPOINT"],
       ["environment", "QORVEX_MISSING"],
     ]);
+    expect(sources.length).toBeGreaterThan(0);
     expect(sources.every((node) => node.properties.value === null)).toBe(true);
     const endpoint = graph.nodes.find(
       (node) => node.kind === "binding" && node.label === "endpoint",

@@ -629,16 +629,21 @@ describe("RISC-V ilp32 conformance checks", () => {
     expect(() =>
       assertRiscvStorage("ilp32", boundaries(STRIPPED), { stripped: true }),
     ).not.toThrow();
-    for (const stock of [DEFAULT_PICK, JOINED_QUAD])
+    for (const [stock, failure] of [
+      [DEFAULT_PICK, /^qorvex_riscv_abi_pick$/u],
+      [JOINED_QUAD, /^qorvex_riscv_abi_quad parameter storage/u],
+    ] as const)
       expect(() =>
         assertRiscvStorage("ilp32", {
           ...boundaries(DERIVED),
           ...boundaries(stock),
         }),
-      ).toThrow();
+      ).toThrow(failure);
     expect(() =>
       assertRiscvStorage("ilp32", boundaries(DERIVED, "__stdcall")),
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({ actual: "__stdcall", expected: "__qorvex_ilp32" }),
+    );
     expect(Object.keys(boundaries(DERIVED))).toEqual(
       Object.keys(RISCV_ABIS.ilp32.functions),
     );
@@ -673,7 +678,7 @@ describe("RISC-V ilp32 conformance checks", () => {
     ).not.toThrow();
     expect(() =>
       assertRiscvCaller("ilp32", caller, DEFAULT_CALLER, ADDRESSES),
-    ).toThrow();
+    ).toThrow(/qorvex_riscv_abi_pick call arguments/u);
     expect(() =>
       assertRiscvCaller(
         "ilp32",
@@ -806,10 +811,15 @@ describe("RISC-V ilp32f conformance checks", () => {
             ...boundaries(wrong, "__qorvex_ilp32f"),
           }),
         label,
-      ).toThrow();
+      ).toThrow(`qorvex_riscv_abi_${label} return storage`);
     expect(() =>
       assertRiscvStorage("ilp32f", boundaries(SINGLE_DERIVED, "__qorvex_ilp32")),
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({
+        actual: "__qorvex_ilp32",
+        expected: "__qorvex_ilp32f",
+      }),
+    );
   });
 
   it("reads both callers' arguments through the derived storage", () => {
@@ -842,6 +852,10 @@ describe("RISC-V ilp32f conformance checks", () => {
         `${SINGLE_TYPED_CALLERS.qorvex_riscv_abi_caller}  uVar5 = in_fa0;\n`,
         SINGLE_ADDRESSES,
       ),
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({
+        actual: expect.stringContaining("uVar5 = in_fa0;"),
+      }),
+    );
   });
 });

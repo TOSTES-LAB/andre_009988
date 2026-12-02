@@ -591,12 +591,10 @@ const workflowAvailabilityFor = (
   if (name === "trace_web_module_imports")
     return webModuleImportAvailability(policy);
   if (name === "inspect_wasm_artifact")
-    return policy.wasmArtifactEnabled === true
-      ? { reason: "available", remediation: null }
-      : {
-          reason: "provider_missing",
-          remediation: `Supply ${WABT_RELEASE_LINE} via absolute QORVEX_WABT_BIN_DIRECTORY. No active binary target is required; tools are checked at execution.`,
-        };
+    return configuredProviderAvailability(
+      policy.wasmArtifactEnabled,
+      `Supply ${WABT_RELEASE_LINE} via absolute QORVEX_WABT_BIN_DIRECTORY. No active binary target is required; tools are checked at execution.`,
+    );
   if (kind === "android-provider")
     return policy.androidAnalysisAvailability?.status === "available"
       ? { reason: "available", remediation: null }
@@ -651,13 +649,10 @@ const workflowAvailabilityFor = (
   const electron = electronProviderAvailability(name, kind, policy);
   if (electron !== null) return electron;
   if (kind === "runtime-provider")
-    return policy.v8InspectorObservationEnabled === true
-      ? { reason: "available", remediation: null }
-      : {
-          reason: "provider_missing",
-          remediation:
-            "Start QORVEX with its JavaScript runtime provider available.",
-        };
+    return configuredProviderAvailability(
+      policy.v8InspectorObservationEnabled,
+      "Start QORVEX with its JavaScript runtime provider available.",
+    );
   if (kind === "session")
     return (
       targetAvailability(context) ?? { reason: "available", remediation: null }
@@ -783,6 +778,14 @@ const webModuleImportAvailability = (
   ],
 });
 
+const configuredProviderAvailability = (
+  enabled: boolean | undefined,
+  remediation: string,
+): Availability =>
+  enabled === true
+    ? { reason: "available", remediation: null }
+    : { reason: "provider_missing", remediation };
+
 /**
  * An unsupported host takes precedence over configuration: no environment
  * setting lets these integrations pass their execution host checks here.
@@ -795,9 +798,7 @@ const hostRestrictedAvailability = (
 ): Availability => {
   if (policy.hostUnsupported?.[feature] === true)
     return { reason: "unsupported_host", remediation };
-  return enabled === true
-    ? { reason: "available", remediation: null }
-    : { reason: "provider_missing", remediation };
+  return configuredProviderAvailability(enabled, remediation);
 };
 
 const ownerProbeAvailability = (
@@ -826,20 +827,14 @@ const electronProviderAvailability = (
 ): Availability | null => {
   if (kind !== "electron-provider") return null;
   if (name === "capture_electron_scenario")
-    return policy.electronAutomationEnabled === true
-      ? { reason: "available", remediation: null }
-      : {
-          reason: "provider_missing",
-          remediation:
-            "Start QORVEX with the Electron scenario provider available.",
-        };
-  return policy.electronObservationEnabled === true
-    ? { reason: "available", remediation: null }
-    : {
-        reason: "provider_missing",
-        remediation:
-          "Start QORVEX with its Electron observation provider available.",
-      };
+    return configuredProviderAvailability(
+      policy.electronAutomationEnabled,
+      "Start QORVEX with the Electron scenario provider available.",
+    );
+  return configuredProviderAvailability(
+    policy.electronObservationEnabled,
+    "Start QORVEX with its Electron observation provider available.",
+  );
 };
 
 const browserProviderAvailability = (
@@ -848,21 +843,15 @@ const browserProviderAvailability = (
   policy: AvailabilityPolicy,
 ): Availability | null => {
   if (name === "capture_browser_scenario")
-    return policy.browserScenarioEnabled === true
-      ? { reason: "available", remediation: null }
-      : {
-          reason: "provider_missing",
-          remediation:
-            "Start QORVEX with its browser scenario provider available.",
-        };
+    return configuredProviderAvailability(
+      policy.browserScenarioEnabled,
+      "Start QORVEX with its browser scenario provider available.",
+    );
   if (kind !== "browser-provider") return null;
-  return policy.browserObservationEnabled === true
-    ? { reason: "available", remediation: null }
-    : {
-        reason: "provider_missing",
-        remediation:
-          "Start QORVEX with its browser observation provider available.",
-      };
+  return configuredProviderAvailability(
+    policy.browserObservationEnabled,
+    "Start QORVEX with its browser observation provider available.",
+  );
 };
 
 /**
