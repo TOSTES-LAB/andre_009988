@@ -18,11 +18,16 @@ const extension = {
   timeout: 300,
 };
 
+const editReaExtension = (
+  source: string,
+  value: Parameters<typeof editGooseConfigurationYaml>[2],
+) => editGooseConfigurationYaml(source, ["extensions", "qorvex"], value);
+
 describe("Goose YAML source key retention", () => {
   it("updates and removes an extension selected through aliased path keys", () => {
     const source =
       "table: &table extensions\nname: &name qorvex\n? *table\n:\n  ? *name\n  : {cmd: old, type: stdio}\n";
-    const updated = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+    const updated = editReaExtension(source, {
       cmd: "qorvex",
       type: "stdio",
     });
@@ -31,11 +36,7 @@ describe("Goose YAML source key retention", () => {
     expect(parseGooseConfigurationYaml(updated)).toMatchObject({
       extensions: { qorvex: { cmd: "qorvex", type: "stdio" } },
     });
-    const removed = editGooseConfigurationYaml(
-      updated,
-      ["extensions", "qorvex"],
-      undefined,
-    );
+    const removed = editReaExtension(updated, undefined);
     expect(removed).not.toContain("*name");
     expect(parseGooseConfigurationYaml(removed)).toMatchObject({
       extensions: {},
@@ -43,7 +44,7 @@ describe("Goose YAML source key retention", () => {
     const ambiguous =
       "name: &name qorvex\nextensions:\n  ? *name\n  : {cmd: first}\n  qorvex: {cmd: second}\n";
     expect(() =>
-      editGooseConfigurationYaml(ambiguous, ["extensions", "qorvex"], {
+      editReaExtension(ambiguous, {
         cmd: "qorvex",
       }),
     ).toThrow(/more than one key resolving to "qorvex"/);
@@ -55,7 +56,7 @@ describe("Goose YAML source key retention", () => {
     const parsed = parseGooseConfigurationYaml(source) as {
       extensions: { qorvex: Record<string, unknown> };
     };
-    const updated = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+    const updated = editReaExtension(source, {
       ...parsed.extensions.qorvex,
       cmd: "qorvex",
     });
@@ -74,7 +75,7 @@ describe("Goose YAML source key retention", () => {
     const parsed = parseGooseConfigurationYaml(source) as {
       extensions: { qorvex: Record<string, unknown> };
     };
-    const updated = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+    const updated = editReaExtension(source, {
       ...parsed.extensions.qorvex,
       cmd: "qorvex",
     });
@@ -89,7 +90,7 @@ describe("Goose YAML source key retention", () => {
     const parsed = parseGooseConfigurationYaml(source) as {
       extensions: { qorvex: Record<string, unknown> };
     };
-    const updated = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+    const updated = editReaExtension(source, {
       ...parsed.extensions.qorvex,
       cmd: "qorvex",
     });
@@ -106,14 +107,14 @@ describe("Goose YAML source key retention", () => {
       extensions: { qorvex: Record<string, unknown> };
     };
     const entry = parsed.extensions.qorvex;
-    const updated = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+    const updated = editReaExtension(source, {
       ...entry,
       cmd: "qorvex",
     });
     expect(updated).toContain('    1: numeric\n    "1": string');
     expect(updated).toContain("cmd: qorvex");
     expect(() =>
-      editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+      editReaExtension(source, {
         ...entry,
         "1": "changed",
       }),
@@ -126,7 +127,7 @@ describe("Goose YAML source key retention", () => {
     const parsed = parseGooseConfigurationYaml(source) as {
       extensions: { qorvex: Record<string, unknown> };
     };
-    const updated = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+    const updated = editReaExtension(source, {
       ...parsed.extensions.qorvex,
       cmd: "qorvex",
     });
@@ -148,11 +149,7 @@ describe("Goose YAML 1.2 source facts", () => {
       nil: null,
       quoted: "true",
     });
-    const updated = editGooseConfigurationYaml(
-      source,
-      ["extensions", "qorvex"],
-      extension,
-    );
+    const updated = editReaExtension(source, extension);
     expect(updated).toContain("large: 9007199254740993");
     expect(updated).toContain("leading: 0123");
     expect(parseGooseConfigurationYaml(updated)).toMatchObject({
@@ -170,9 +167,7 @@ describe("Goose YAML 1.2 source facts", () => {
     };
     expect(parseGooseConfigurationYaml(source)).toEqual(original);
     expect(
-      parseGooseConfigurationYaml(
-        editGooseConfigurationYaml(source, ["extensions", "qorvex"], extension),
-      ),
+      parseGooseConfigurationYaml(editReaExtension(source, extension)),
     ).toEqual({ ...original, extensions: { qorvex: extension } });
   });
 
@@ -180,11 +175,7 @@ describe("Goose YAML 1.2 source facts", () => {
     "admits an unwritten mapping root and keeps its comments: %j",
     (source) => {
       expect(parseGooseConfigurationYaml(source)).toEqual({});
-      const updated = editGooseConfigurationYaml(
-        source,
-        ["extensions", "qorvex"],
-        extension,
-      );
+      const updated = editReaExtension(source, extension);
       expect(parseGooseConfigurationYaml(updated)).toEqual({
         extensions: { qorvex: extension },
       });
@@ -202,9 +193,9 @@ describe("Goose YAML 1.2 source facts", () => {
   ])(
     "refuses a source shape that cannot hold the selected extension: %j",
     (source) => {
-      expect(() =>
-        editGooseConfigurationYaml(source, ["extensions", "qorvex"], extension),
-      ).toThrow(ConfigurationError);
+      expect(() => editReaExtension(source, extension)).toThrow(
+        ConfigurationError,
+      );
     },
   );
 
@@ -233,9 +224,9 @@ describe("Goose YAML 1.2 source facts", () => {
         "message",
         `Goose YAML contains a duplicate mapping member at ${path.join(".")}`,
       );
-      expect(() =>
-        editGooseConfigurationYaml(source, ["extensions", "qorvex"], extension),
-      ).toThrow(`duplicate mapping member at ${path.join(".")}`);
+      expect(() => editReaExtension(source, extension)).toThrow(
+        `duplicate mapping member at ${path.join(".")}`,
+      );
     },
   );
 
@@ -249,9 +240,9 @@ describe("Goose YAML 1.2 source facts", () => {
       expect(() => parseGooseConfigurationYaml(source)).toThrow(
         ConfigurationError,
       );
-      expect(() =>
-        editGooseConfigurationYaml(source, ["extensions", "qorvex"], extension),
-      ).toThrow(ConfigurationError);
+      expect(() => editReaExtension(source, extension)).toThrow(
+        ConfigurationError,
+      );
     },
   );
   it.each([
@@ -263,9 +254,9 @@ describe("Goose YAML 1.2 source facts", () => {
       expect(() => parseGooseConfigurationYaml(source)).toThrow(
         ConfigurationError,
       );
-      expect(() =>
-        editGooseConfigurationYaml(source, ["extensions", "qorvex"], extension),
-      ).toThrow(ConfigurationError);
+      expect(() => editReaExtension(source, extension)).toThrow(
+        ConfigurationError,
+      );
     },
   );
 });
@@ -274,11 +265,7 @@ describe("Goose extension edits", () => {
   it("retains comments, unrelated settings and exact cmd/args/envs", () => {
     const source =
       "# config note\nprovider: fixture # provider note\nprompt: |\n  keep this long prompt and formatting\nextensions:\n  other: {cmd: peer, args: [off]} # peer note\n  qorvex: # registration note\n    cmd: old # executable note\n    args: # arguments note\n      - old # argument note\n    envs: # environment note\n      MODE: old # mode note\n";
-    const updated = editGooseConfigurationYaml(
-      source,
-      ["extensions", "qorvex"],
-      extension,
-    );
+    const updated = editReaExtension(source, extension);
     expect(parseGooseConfigurationYaml(updated)).toEqual({
       provider: "fixture",
       prompt: "keep this long prompt and formatting\n",
@@ -305,7 +292,7 @@ describe("Goose extension edits", () => {
   it("moves a unique argument's comment with its value without duplicating removed annotations", () => {
     const source =
       "extensions:\n  qorvex:\n    cmd: old\n    args:\n      - --mcp # protocol\n      - dropped # removed\n";
-    const updated = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+    const updated = editReaExtension(source, {
       cmd: "new",
       args: ["", "--mcp"],
     });
@@ -321,11 +308,7 @@ describe("Goose extension edits", () => {
     (value) => {
       const source =
         "defaults: &defaults {MODE: off}\nextensions:\n  qorvex: &server\n    cmd: old\n    args: [--old]\n    envs: *defaults\n  other: *server # independent peer\nobserver: *defaults\n";
-      const updated = editGooseConfigurationYaml(
-        source,
-        ["extensions", "qorvex"],
-        value,
-      );
+      const updated = editReaExtension(source, value);
       expect(parseGooseConfigurationYaml(updated)).toEqual({
         defaults: { MODE: "off" },
         extensions: {
@@ -341,11 +324,7 @@ describe("Goose extension edits", () => {
   it("edits an aliased extensions table without mutating its original owner", () => {
     const source =
       "defaults: &servers\n  peer: {cmd: old}\nextensions: *servers # extension table\n";
-    const updated = editGooseConfigurationYaml(
-      source,
-      ["extensions", "qorvex"],
-      extension,
-    );
+    const updated = editReaExtension(source, extension);
     expect(parseGooseConfigurationYaml(updated)).toEqual({
       defaults: { peer: { cmd: "old" } },
       extensions: { peer: { cmd: "old" }, qorvex: extension },
@@ -355,9 +334,7 @@ describe("Goose extension edits", () => {
 
   it("deleting a missing extension leaves the original document intact", () => {
     const source = "# exact original\nprovider: fixture\n";
-    expect(
-      editGooseConfigurationYaml(source, ["extensions", "qorvex"], undefined),
-    ).toBe(source);
+    expect(editReaExtension(source, undefined)).toBe(source);
   });
 
   it("serializes fresh values with a YAML 1.2 scalar round trip", () => {
@@ -467,7 +444,7 @@ describe("pinned Goose serde_yaml scalar resolution", () => {
 it("materializes an alias whose sibling anchor the refresh replaces", () => {
   const source =
     "extensions:\n  qorvex:\n    cmd: &launcher /old/qorvex\n    envs: {QORVEX_LAUNCHER: *launcher}\n";
-  const out = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+  const out = editReaExtension(source, {
     cmd: "/new/qorvex",
     envs: { QORVEX_LAUNCHER: "/old/qorvex" },
   });
@@ -481,7 +458,7 @@ it("materializes an alias whose sibling anchor the refresh replaces", () => {
 it("edits a field whose key is an alias to a shared string, keeping the alias", () => {
   const source =
     "field: &field envs\nextensions:\n  qorvex:\n    cmd: qorvex\n    *field : {A: '1'}\n";
-  const out = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+  const out = editReaExtension(source, {
     cmd: "qorvex",
     envs: { A: "2" },
   });
@@ -495,7 +472,7 @@ it("edits a field whose key is an alias to a shared string, keeping the alias", 
 it("keeps an anchored value with an aliased key ahead of its later aliases", () => {
   const source =
     "field: &field envs\nextensions:\n  qorvex:\n    cmd: old\n    *field : &settings {A: '1'}\n    1: *settings\n    \"1\": string\n";
-  const out = editGooseConfigurationYaml(source, ["extensions", "qorvex"], {
+  const out = editReaExtension(source, {
     cmd: "new",
     envs: { A: "1" },
     1: "string",

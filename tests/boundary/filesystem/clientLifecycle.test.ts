@@ -35,6 +35,14 @@ import {
 } from "../../../src/application/Uninstall.js";
 import type { UninstallFileSystem } from "../../../src/application/UninstallShared.js";
 
+const codexConfigAt = (configPath: string) =>
+  ({
+    name: "codex",
+    registrationProfile: supportedClientRegistrationProfile("codex"),
+    configPath,
+    format: "toml",
+  }) as const;
+
 const ownedSkillManifest = `---\nname: ${PRODUCT_IDENTITY.skillName}\n---\n# QORVEX\n`;
 
 /** Put an owned bare `qorvex` on PATH so lifecycle fixtures that seed that name classify as owned. */
@@ -116,6 +124,7 @@ const DETECTED_CLIENT_ORDER = [
   "junie",
   "goose",
   "kilo",
+  "vibe",
   "grok_bot",
 ];
 
@@ -209,12 +218,7 @@ describe("client configuration filesystem lifecycle", () => {
     );
     expect(
       await configureClientConfiguration(
-        {
-          name: "codex",
-          registrationProfile: supportedClientRegistrationProfile("codex"),
-          configPath,
-          format: "toml",
-        },
+        codexConfigAt(configPath),
         {
           HOPPER_LAUNCHER_PATH: "/Hopper Path",
           GHIDRA_INSTALL_DIR: "/opt/ghidra",
@@ -242,12 +246,7 @@ describe("client configuration filesystem lifecycle", () => {
     });
     expect(
       await configureClientConfiguration(
-        {
-          name: "codex",
-          registrationProfile: supportedClientRegistrationProfile("codex"),
-          configPath,
-          format: "toml",
-        },
+        codexConfigAt(configPath),
         {
           HOPPER_LAUNCHER_PATH: "/Hopper Path",
           GHIDRA_INSTALL_DIR: "/opt/ghidra",
@@ -270,12 +269,7 @@ describe("client configuration filesystem lifecycle", () => {
     const original = await readFile(configPath, "utf8");
     expect(
       await configureClientConfiguration(
-        {
-          name: "codex",
-          registrationProfile: supportedClientRegistrationProfile("codex"),
-          configPath,
-          format: "toml",
-        },
+        codexConfigAt(configPath),
         {
           HOPPER_LAUNCHER_PATH: "/Hopper Path",
           GHIDRA_INSTALL_DIR: "/opt/ghidra",
@@ -298,12 +292,7 @@ describe("Codex MCP tool deadlines", () => {
     await mkdir(dirname(configPath), { recursive: true });
     expect(
       await configureClientConfiguration(
-        {
-          name: "codex",
-          registrationProfile: supportedClientRegistrationProfile("codex"),
-          configPath,
-          format: "toml",
-        },
+        codexConfigAt(configPath),
         { QORVEX_GHIDRA_STARTUP_TIMEOUT_MS: "2700001" },
         ["qorvex", "mcp"],
       ),
@@ -329,12 +318,7 @@ describe("Codex MCP tool deadlines", () => {
       configPath,
       '[mcp_servers.qorvex]\ncommand = "npx"\nargs = ["-y", "qorvex-agents@6.1.0", "mcp"]\nstartup_timeout_sec = 5\ntool_timeout_sec = 4500\n',
     );
-    const codex = {
-      name: "codex",
-      registrationProfile: supportedClientRegistrationProfile("codex"),
-      configPath,
-      format: "toml",
-    } as const;
+    const codex = codexConfigAt(configPath);
     expect(
       await configureClientConfiguration(codex, {}, ["qorvex", "mcp"]),
     ).toMatchObject({ status: "configured" });
@@ -367,16 +351,10 @@ describe("client configuration filesystem lifecycle", () => {
     await symlink(targetPath, configPath);
 
     expect(
-      await configureClientConfiguration(
-        {
-          name: "codex",
-          registrationProfile: supportedClientRegistrationProfile("codex"),
-          configPath,
-          format: "toml",
-        },
-        undefined,
-        ["qorvex", "mcp"],
-      ),
+      await configureClientConfiguration(codexConfigAt(configPath), undefined, [
+        "qorvex",
+        "mcp",
+      ]),
     ).toMatchObject({ status: "configured" });
     expect((await lstat(configPath)).isSymbolicLink()).toBe(true);
     expect(await readFile(`${configPath}.qorvex.backup`, "utf8")).toBe(original);
@@ -390,12 +368,7 @@ describe("client configuration filesystem lifecycle", () => {
     await symlink(join(home, "missing-config.toml"), configPath);
 
     expect(
-      await configureClientConfiguration({
-        name: "codex",
-        registrationProfile: supportedClientRegistrationProfile("codex"),
-        configPath,
-        format: "toml",
-      }),
+      await configureClientConfiguration(codexConfigAt(configPath)),
     ).toEqual({ status: "failed", reason: "path" });
     expect((await lstat(configPath)).isSymbolicLink()).toBe(true);
     await expect(
