@@ -223,6 +223,7 @@ it("lists zstd.max_frames for every operation that enforces the cap", () => {
     "extract_artifact",
     "inspect_gpu_code_objects",
     "inspect_dwarf_units",
+    "identify_native_toolchain",
     "inspect_elf_notes",
     "inspect_binary_hardening",
     "inspect_elf_unwind_ranges",
@@ -241,6 +242,7 @@ it("lists zstd.max_frames for every operation that enforces the cap", () => {
   for (const provider of [
     "gpu-code-objects",
     "qorvex-dwarf-units",
+    "qorvex-native-toolchain",
     "qorvex-elf-notes",
     "qorvex-binary-hardening",
     "qorvex-elf-unwind-ranges",

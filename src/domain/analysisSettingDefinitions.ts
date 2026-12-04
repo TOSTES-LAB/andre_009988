@@ -727,6 +727,7 @@ export const ANALYSIS_SETTINGS = {
     relatedProviders: [
       "gpu-code-objects",
       "qorvex-dwarf-units",
+      "qorvex-native-toolchain",
       "qorvex-elf-notes",
       "qorvex-binary-hardening",
       "qorvex-elf-unwind-ranges",
@@ -744,6 +745,7 @@ export const ANALYSIS_SETTINGS = {
       "extract_artifact",
       "inspect_gpu_code_objects",
       "inspect_dwarf_units",
+      "identify_native_toolchain",
       "inspect_elf_notes",
       "inspect_binary_hardening",
       "inspect_elf_unwind_ranges",
