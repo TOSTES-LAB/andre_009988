@@ -6,6 +6,13 @@ import {
   isProcessEvidenceProvider,
 } from "./process/processEvidenceProvider.js";
 
+/** Historical provider identity of browser observations and offline comparisons. */
+export const CDP_BROWSER_PROVIDER_IDENTITY = Object.freeze({
+  id: "qorvex-cdp-browser",
+  name: "QORVEX Chrome DevTools Protocol observation provider",
+  version: "2",
+} as const);
+
 /** Canonical provider identity for deterministic artifact comparisons. */
 export const ARTIFACT_COMPARISON_PROVIDER = {
   id: "qorvex-artifact-comparison",
@@ -40,11 +47,7 @@ const COMPARISON_EVIDENCE_IDENTITIES = {
   },
   compare_web_screenshots: {
     predicate: "qorvex.web-screenshot-diff",
-    provider: {
-      id: "qorvex-cdp-browser",
-      name: "QORVEX Chrome DevTools Protocol observation provider",
-      version: "2",
-    },
+    provider: CDP_BROWSER_PROVIDER_IDENTITY,
   },
 } as const;
 
