@@ -2,6 +2,7 @@
 
 QORVEX requires Node.js 22.x (>=22.23.4), 24.x (>=24.22.1), or 26.12.1+, plus npm.
 The table lists what QORVEX returns for each target and which tools or host it requires.
+For worked examples by target type, see the [guides on qorvex.tools](https://qorvex.tools/guides/).
 
 | Target                  | What QORVEX returns                                                                                                   | Requirements and guide                                                                                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

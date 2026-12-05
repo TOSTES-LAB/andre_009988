@@ -2,6 +2,8 @@
 
 Run QORVEX, connect your selected agents, and check the tools needed for your task.
 Setup previews configuration changes and asks for approval before applying them.
+New to QORVEX? The [step-by-step guide on qorvex.tools](https://qorvex.tools/get-started/)
+walks through setup for your computer and agent; this page is the full reference.
 
 | Task                                  | Section                                                                                                             |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
