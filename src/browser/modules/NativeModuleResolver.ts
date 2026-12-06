@@ -1,4 +1,5 @@
 import { QueuedProviderClose } from "../../providers/QueuedProviderClose.js";
+import { toolSetupRemediation } from "../../domain/toolSetupRemediation.js";
 import { snapshotEnvironment } from "../../process/snapshotEnvironment.js";
 import { HOST_PLATFORM } from "../../platform/HostPlatform.js";
 import {
@@ -150,6 +151,10 @@ export class NativeModuleResolver implements WebModuleResolutionPort {
           {
             userMessage:
               "Provide an absolute QORVEX_BROWSER_EXECUTABLE for a caller-supplied Chromium browser supporting import.meta.resolve. QORVEX installs no browser.",
+            remediationAction: toolSetupRemediation(
+              "chromium",
+              "Set QORVEX_BROWSER_EXECUTABLE to the absolute path of a Chromium-based browser that supports import.meta.resolve.",
+            ),
             ...(executable === undefined
               ? {}
               : { diagnostics: { executable } }),

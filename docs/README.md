@@ -107,6 +107,7 @@ The [QORVEX website](https://qorvex.tools/) has worked examples and product page
 - [VS Code extension packages](guides/managed/vsix-package.md)
 - [.NET resource sets](guides/managed/dotnet-resources.md)
 - [WPF BAML documents](guides/managed/baml.md)
+- [Protobuf descriptors in .NET assemblies](guides/managed/protobuf-descriptors.md)
 - [.NET single-file bundles](dotnet-bundles.md)
 - [IL2CPP metadata](il2cpp-metadata.md)
 
