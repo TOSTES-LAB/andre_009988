@@ -76,15 +76,18 @@ type BrowserEvidenceResult =
   | BrowserCaptureComparison
   | WebScreenshot
   | WebScreenshotDiff;
-type BrowserEvidenceOperation =
-  | "list_browser_targets"
-  | "inspect_web_page"
-  | "analyze_web_bundle"
-  | "observe_web_session"
-  | "discover_webmcp_tools"
-  | "compare_web_captures"
-  | "capture_web_screenshot"
-  | "compare_web_screenshots";
+const browserPredicates = {
+  list_browser_targets: "qorvex.browser-target-list",
+  inspect_web_page: "qorvex.web-page-inspection",
+  analyze_web_bundle: "qorvex.web-bundle-analysis",
+  observe_web_session: "qorvex.web-observation-session",
+  discover_webmcp_tools: "qorvex.webmcp-discovery",
+  compare_web_captures: "qorvex.web-capture-diff",
+  capture_web_screenshot: "qorvex.web-screenshot",
+  compare_web_screenshots: "qorvex.web-screenshot-diff",
+} as const;
+
+type BrowserEvidenceOperation = keyof typeof browserPredicates;
 
 const isBundleAcquisition = (
   result: BrowserEvidenceResult,
@@ -105,7 +108,7 @@ export const createBrowserEvidence = (
     operation === "compare_web_captures" ||
     operation === "compare_web_screenshots";
   return createEvidence(browserSubject(operation, observed), provider, {
-    predicateType: browserPredicate(operation),
+    predicateType: browserPredicates[operation],
     operation,
     evidenceLinks: report.evidenceLinks ?? [],
     parameters: {
@@ -308,24 +311,3 @@ const browserResultTargetOrigin = (
 const isScreenshotComparison = (
   input: BrowserEvidenceInput,
 ): input is CompareWebScreenshotsInput => "channel_threshold" in input;
-
-const browserPredicate = (operation: BrowserEvidenceOperation): string => {
-  switch (operation) {
-    case "list_browser_targets":
-      return "qorvex.browser-target-list";
-    case "inspect_web_page":
-      return "qorvex.web-page-inspection";
-    case "analyze_web_bundle":
-      return "qorvex.web-bundle-analysis";
-    case "observe_web_session":
-      return "qorvex.web-observation-session";
-    case "discover_webmcp_tools":
-      return "qorvex.webmcp-discovery";
-    case "compare_web_captures":
-      return "qorvex.web-capture-diff";
-    case "capture_web_screenshot":
-      return "qorvex.web-screenshot";
-    case "compare_web_screenshots":
-      return "qorvex.web-screenshot-diff";
-  }
-};

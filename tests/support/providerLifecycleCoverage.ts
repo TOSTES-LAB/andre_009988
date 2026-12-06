@@ -1775,6 +1775,34 @@ export const PROVIDER_LIFECYCLE_COVERAGE: Readonly<
       ),
     ),
   ),
+  "qorvex-uniffi-library": inProcess(
+    covered(
+      test(
+        "tests/boundary/mcp/uniffiLibraryMcp.test.ts",
+        "advertises inspect_uniffi_library and recovers the interface",
+      ),
+    ),
+    covered(
+      test(
+        "src/application/binaryDiagnostics/UniffiLibraryService.test.ts",
+        "retains completed Evidence and caller selections on late cancellation",
+      ),
+    ),
+  ),
+  "qorvex-baml": inProcess(
+    covered(
+      test(
+        "tests/boundary/mcp/bamlMcp.test.ts",
+        "advertises inspect_baml and decodes the element tree",
+      ),
+    ),
+    covered(
+      test(
+        "src/application/managed/BamlService.test.ts",
+        "retains completed Evidence and caller selections on late cancellation",
+      ),
+    ),
+  ),
   "qorvex-oci-image-layout": inProcess(
     covered(
       test(

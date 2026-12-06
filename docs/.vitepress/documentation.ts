@@ -120,6 +120,11 @@ export const documentationSections = [
         route: "/kernel-build-config",
       },
       {
+        text: "UniFFI libraries",
+        source: "guides/native/uniffi-libraries.md",
+        route: "/uniffi-libraries",
+      },
+      {
         text: "Recorded crash evidence",
         source: "guides/native/recorded-crashes.md",
         route: "/recorded-crashes",
@@ -327,6 +332,11 @@ export const documentationSections = [
         text: ".NET resource sets",
         source: "guides/managed/dotnet-resources.md",
         route: "/dotnet-resources",
+      },
+      {
+        text: "WPF BAML documents",
+        source: "guides/managed/baml.md",
+        route: "/baml",
       },
       guideAtRoute("IL2CPP metadata", "/il2cpp-metadata"),
     ],

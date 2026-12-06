@@ -288,6 +288,15 @@ qorvex extract-artifact /absolute/path/App.g.resources --output-root /absolute/p
 Serialized objects are listed by type and never deserialized. See
 [.NET resource sets](../guides/managed/dotnet-resources.md).
 
+Decode an extracted `.baml` view's element tree, names, bindings and resource
+references without loading WPF:
+
+```bash
+qorvex inspect-baml /absolute/path/resources/views/mainwindow.baml --json
+```
+
+See [WPF BAML documents](../guides/managed/baml.md).
+
 ## SQLite snapshots
 
 For a local database snapshot, use `qorvex inspect-sqlite-database PATH --json`.
@@ -678,6 +687,7 @@ Rust or configuring a disassembler:
 
 ```bash
 qorvex inspect-rust-binary /absolute/path/to/program --json
+qorvex inspect-uniffi-library /absolute/path/to/engine.dll --json
 ```
 
 The same workflow reports package names, versions, sources, the root package,

@@ -32,6 +32,13 @@ export type MediaAssetLayout<Metadata> = AssetLayout<
   MediaAssetRegion
 >;
 
+const region = (
+  path: string,
+  role: MediaAssetRegion["role"],
+  offset: number,
+  length: number,
+): MediaAssetRegion => ({ path, role, index: 0, offset, length });
+
 /**
  * Admit one more listed region against `artifact_limits.media_asset.
  * region_count`. RFC 3533 bounds neither the pages that carry the Opus
@@ -399,7 +406,6 @@ export const oggOpusLayout = async (
     offset: page.offset,
     length: page.length,
   }));
-  let regionsExamined: "complete" | "unknown" = "complete";
   let declaredEnd = pageEnd;
   // RFC 7845 requires an OpusTags packet; a file that ends before it holds
   // an incomplete header, not a complete stream.
@@ -407,7 +413,6 @@ export const oggOpusLayout = async (
     !truncated && !tagsPacketOpen && !secondPacketNotTags && at >= fileSize;
   if (endedBeforeTags) {
     truncated = true;
-    regionsExamined = "unknown";
     limitations.push(
       `The file ends at offset ${String(fileSize)} before the OpusTags packet RFC 7845 requires after OpusHead.`,
     );
@@ -415,15 +420,11 @@ export const oggOpusLayout = async (
     limitations.push(
       `An Ogg page at offset ${String(at)} is cut off; later pages were not listed.`,
     );
-    regionsExamined = "unknown";
   } else if (tagsPacketOpen && !tagsComplete) {
-    regionsExamined = "unknown";
     limitations.push(
       `OpusTags still continues at offset ${String(pageEnd)}; later bytes were not classified as audio.`,
     );
-  } else if (!tagsComplete) {
-    regionsExamined = "unknown";
-  } else if (pageEnd < fileSize) {
+  } else if (tagsComplete && pageEnd < fileSize) {
     // Bytes after the identification/comment pages are the opaque audio stream.
     regions.push({
       path: "audio.bin",
@@ -463,7 +464,7 @@ export const oggOpusLayout = async (
     },
     regions: fitted.regions,
     limitations: [...limitations, ...fitted.limitations],
-    regionsExamined,
+    regionsExamined: tagsComplete && !truncated ? "complete" : "unknown",
   };
 };
 
@@ -816,23 +817,13 @@ export const bink2Layout = (
   const tableBytes = (frameCount + 1) * 4;
   const framesOffset = tableOffset + tableBytes;
   const tableBeyondDeclaredEnd = framesOffset > declaredEnd;
-  const regions: MediaAssetRegion[] = [
-    {
-      path: "frame-offsets.bin",
-      role: "frame-offset-table",
-      index: 0,
-      offset: tableOffset,
-      length: tableBytes,
-    },
+  const regions = [
+    region("frame-offsets.bin", "frame-offset-table", tableOffset, tableBytes),
   ];
   if (framesOffset < declaredEnd)
-    regions.push({
-      path: "frames.bin",
-      role: "frames",
-      index: 0,
-      offset: framesOffset,
-      length: declaredEnd - framesOffset,
-    });
+    regions.push(
+      region("frames.bin", "frames", framesOffset, declaredEnd - framesOffset),
+    );
   const fitted = fitRegions("bink2", regions, fileSize, declaredEnd);
   return {
     metadata: {
@@ -894,23 +885,11 @@ export const vulkanPipelineCacheLayout = (
   const uuid = header.subarray(16, 32).toString("hex");
   const opaqueOffset = headerSize;
   const opaqueBytes = Math.max(0, fileSize - opaqueOffset);
-  const regions: MediaAssetRegion[] = [
-    {
-      path: "header.bin",
-      role: "header",
-      index: 0,
-      offset: 0,
-      length: headerSize,
-    },
-  ];
+  const regions = [region("header.bin", "header", 0, headerSize)];
   if (opaqueBytes > 0)
-    regions.push({
-      path: "opaque.bin",
-      role: "opaque-body",
-      index: 0,
-      offset: opaqueOffset,
-      length: opaqueBytes,
-    });
+    regions.push(
+      region("opaque.bin", "opaque-body", opaqueOffset, opaqueBytes),
+    );
   const fitted = fitRegions(
     "vulkan-pipeline-cache",
     regions,
