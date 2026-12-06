@@ -306,6 +306,15 @@ qorvex recover-protobuf-descriptors /absolute/path/App.Client.dll --json
 
 See [protobuf descriptors](../guides/managed/protobuf-descriptors.md).
 
+List a managed assembly's enums, the enum constants its calls pass, and its
+GUID literals:
+
+```bash
+qorvex inventory-managed-features /absolute/path/App.exe --json
+```
+
+See [feature inventory](../guides/managed/feature-inventory.md).
+
 ## SQLite snapshots
 
 For a local database snapshot, use `qorvex inspect-sqlite-database PATH --json`.
