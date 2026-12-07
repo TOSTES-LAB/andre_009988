@@ -38,3 +38,10 @@ export function expectAdapterErrorParity(
       `qorvex ${operation.replaceAll("_", "-")}`,
     );
 }
+
+export const retainedEvidenceDetailsSchema = z.object({
+  partial_observation: z.strictObject({
+    kind: z.literal("retained-evidence"),
+    evidence_id: z.string(),
+  }),
+});
