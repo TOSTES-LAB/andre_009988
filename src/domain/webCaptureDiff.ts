@@ -1,5 +1,5 @@
 import { appendToMapList } from "./appendToMapList.js";
-import { countValues } from "./valueCounts.js";
+import { countValues, incrementCount } from "./valueCounts.js";
 import { digestCanonicalValue } from "./canonicalDigest.js";
 import {
   compareUnicodeCodePoints,
@@ -1113,16 +1113,11 @@ const declarationCountsExceed = <Metadata>(
   if (needed.length > slots.length) return true;
   let unknown = 0;
   const exact = new Map<string | null, number>();
-  for (const slot of slots) {
-    if (slot.unknown) {
-      unknown += 1;
-      continue;
-    }
-    exact.set(slot.declaration, (exact.get(slot.declaration) ?? 0) + 1);
-  }
+  for (const slot of slots)
+    if (slot.unknown) unknown += 1;
+    else incrementCount(exact, slot.declaration);
   const required = new Map<string | null, number>();
-  for (const item of needed)
-    required.set(item.declaration, (required.get(item.declaration) ?? 0) + 1);
+  for (const { declaration } of needed) incrementCount(required, declaration);
   let surplus = 0;
   for (const [declaration, count] of required) {
     const available = exact.get(declaration) ?? 0;
@@ -1154,11 +1149,13 @@ const groupScriptMapFacts = <
   Item extends ScriptMapCandidate<Metadata>,
 >(
   items: readonly Item[],
-  keyFor: (item: Item) => string,
+  slotUnknown?: (item: Item) => boolean,
 ): Array<Item & { count: number }> => {
   const groups = new Map<string, Item & { count: number }>();
   for (const item of items) {
-    const key = keyFor(item);
+    const facts: unknown[] = [metadataEntries(item.metadata), item.declaration];
+    if (slotUnknown !== undefined) facts.push(slotUnknown(item));
+    const key = compositeKey(facts);
     const existing = groups.get(key);
     if (existing === undefined) groups.set(key, { ...item, count: 1 });
     else existing.count += 1;
@@ -1252,16 +1249,8 @@ const scriptMapFactsExceed = <Metadata>(
 ): boolean => {
   if (needed.length === 0) return false;
   if (declarationCountsExceed(needed, slots)) return true;
-  const needGroups = groupScriptMapFacts(needed, (item) =>
-    compositeKey([metadataEntries(item.metadata), item.declaration]),
-  );
-  const slotGroups = groupScriptMapFacts(slots, (slot) =>
-    compositeKey([
-      metadataEntries(slot.metadata),
-      slot.declaration,
-      slot.unknown,
-    ]),
-  );
+  const needGroups = groupScriptMapFacts(needed);
+  const slotGroups = groupScriptMapFacts(slots, ({ unknown }) => unknown);
   if (scriptMapMetadataFitsAll(needGroups, slotGroups, metadataCompatible))
     return false;
   return scriptMapGroupAssignmentExceeds(

@@ -858,14 +858,14 @@ const electronProviderAvailability = (
   policy: AvailabilityPolicy,
 ): Availability | null => {
   if (kind !== "electron-provider") return null;
-  if (name === "capture_electron_scenario")
-    return configuredProviderAvailability(
-      policy.electronAutomationEnabled,
-      "Start QORVEX with the Electron scenario provider available.",
-    );
+  const scenario = name === "capture_electron_scenario";
   return configuredProviderAvailability(
-    policy.electronObservationEnabled,
-    "Start QORVEX with its Electron observation provider available.",
+    scenario
+      ? policy.electronAutomationEnabled
+      : policy.electronObservationEnabled,
+    scenario
+      ? "Start QORVEX with the Electron scenario provider available."
+      : "Start QORVEX with its Electron observation provider available.",
   );
 };
 
@@ -874,15 +874,13 @@ const browserProviderAvailability = (
   kind: ToolKind,
   policy: AvailabilityPolicy,
 ): Availability | null => {
-  if (name === "capture_browser_scenario")
-    return configuredProviderAvailability(
-      policy.browserScenarioEnabled,
-      "Start QORVEX with its browser scenario provider available.",
-    );
-  if (kind !== "browser-provider") return null;
+  const scenario = name === "capture_browser_scenario";
+  if (!scenario && kind !== "browser-provider") return null;
   return configuredProviderAvailability(
-    policy.browserObservationEnabled,
-    "Start QORVEX with its browser observation provider available.",
+    scenario ? policy.browserScenarioEnabled : policy.browserObservationEnabled,
+    scenario
+      ? "Start QORVEX with its browser scenario provider available."
+      : "Start QORVEX with its browser observation provider available.",
   );
 };
 
