@@ -99,6 +99,7 @@ it.each([
   ["QORVEX_GHIDRA_LANGUAGE_ID", "x86:LE:64:default"],
   ["QORVEX_GHIDRA_NATIVEAOT_JAR", "/tmp/extension.jar"],
   ["QORVEX_GHIDRA_DISABLED_ANALYZERS", "Stack"],
+  ["QORVEX_GHIDRA_ANALYZER_OPTIONS", '{"Stack":{"Create Local Variables":false}}'],
 ])(
   "refuses %s with checkpoints rather than silently dropping the selected input",
   (setting, value) => {

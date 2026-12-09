@@ -17,6 +17,7 @@ import {
   ghidraLanguageIdSchema,
 } from "./ghidraLanguageOverride.js";
 import { ghidraDisabledAnalyzersSchema } from "./ghidraDisabledAnalyzers.js";
+import { ghidraAnalyzerOptionsSchema } from "./ghidraAnalyzerOptions.js";
 import {
   DEFAULT_SWIFTC_COMPILE_TIMEOUT_MS,
   providerStartupTimeoutSchema,
@@ -102,6 +103,7 @@ const environmentSchema = z.object({
   QORVEX_GHIDRA_LANGUAGE_ID: ghidraLanguageIdSchema.optional(),
   QORVEX_GHIDRA_COMPILER_SPEC_ID: ghidraCompilerSpecIdSchema.optional(),
   QORVEX_GHIDRA_DISABLED_ANALYZERS: ghidraDisabledAnalyzersSchema.optional(),
+  QORVEX_GHIDRA_ANALYZER_OPTIONS: ghidraAnalyzerOptionsSchema.optional(),
   QORVEX_GHIDRA_SEED_FILE: z
     .string()
     .min(1)
@@ -257,6 +259,7 @@ export const parseEnvironment = (
       "QORVEX_GHIDRA_NATIVEAOT_JAR",
       "QORVEX_GHIDRA_LANGUAGE_ID",
       "QORVEX_GHIDRA_DISABLED_ANALYZERS",
+      "QORVEX_GHIDRA_ANALYZER_OPTIONS",
     ].filter((key) => Reflect.get(env, key) !== undefined);
     if (conflicts.length > 0)
       return err(
@@ -284,6 +287,7 @@ export const parseEnvironment = (
             "QORVEX_GHIDRA_COMPILER_SPEC_ID",
             "QORVEX_GHIDRA_SEED_FILE",
             "QORVEX_GHIDRA_DISABLED_ANALYZERS",
+            "QORVEX_GHIDRA_ANALYZER_OPTIONS",
             "QORVEX_GHIDRA_NATIVEAOT_JAR",
           ] as const
         ).filter((setting) => env[setting] !== undefined);

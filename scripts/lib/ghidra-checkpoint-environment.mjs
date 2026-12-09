@@ -26,6 +26,7 @@ export function ghidraCheckpointEnvironment(environment, root) {
     "QORVEX_GHIDRA_LANGUAGE_ID",
     "QORVEX_GHIDRA_COMPILER_SPEC_ID",
     "QORVEX_GHIDRA_DISABLED_ANALYZERS",
+    "QORVEX_GHIDRA_ANALYZER_OPTIONS",
   ])
     delete env[name];
   return env;

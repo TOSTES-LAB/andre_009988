@@ -27,10 +27,10 @@ describe("build bundle renderer", () => {
       localPayload,
     );
     expect(bundle.name).toBe("mousepad");
-    expect(bundle.files.map((file) => file.path).sort()).toEqual([
+    expect(bundle.files.map((file) => file.path)).toEqual([
       "envs/mousepad/env.toml",
-      "envs/mousepad/install-qorvex.sh",
       "envs/mousepad/mousepad_app.py",
+      "envs/mousepad/install-qorvex.sh",
       "envs/mousepad/qorvex-payload.tar",
       "tasks/smoke.json",
     ]);
