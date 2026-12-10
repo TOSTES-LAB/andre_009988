@@ -17,6 +17,12 @@ export interface BinaryPlistScalarMetadata {
   readonly literals: PlistNumberLiterals;
   /** 16-byte integers the pinned plist decoder cannot decode correctly. */
   readonly wideIntegers: readonly { offset: number; value: bigint }[];
+  /**
+   * Reachable integer objects beyond the exact range of a JSON number, keyed by
+   * source offset. The pinned decoder rounds them, and distinct values can
+   * round to the same number, so only the object identifies its exact value.
+   */
+  readonly exactIntegers: readonly { offset: number; value: bigint }[];
   /** Valid date objects, retaining their exact source seconds before Date conversion. */
   readonly dates: readonly {
     readonly offset: number;
@@ -24,6 +30,10 @@ export interface BinaryPlistScalarMetadata {
     readonly secondsSince2001: number;
   }[];
 }
+
+const isSafeIntegerValue = (value: bigint): boolean =>
+  value >= BigInt(Number.MIN_SAFE_INTEGER) &&
+  value <= BigInt(Number.MAX_SAFE_INTEGER);
 
 const containsSortedOffset = (
   offsets: readonly number[],
@@ -222,6 +232,7 @@ export const scanBinaryPlistScalars = (
 ): BinaryPlistScalarMetadata => {
   const output = createPlistNumberCollector();
   const wideIntegers: { offset: number; value: bigint }[] = [];
+  const exactIntegers: { offset: number; value: bigint }[] = [];
   const dates: {
     offset: number;
     payloadOffset: number;
@@ -230,6 +241,7 @@ export const scanBinaryPlistScalars = (
   const result = (incomplete: boolean): BinaryPlistScalarMetadata => ({
     literals: output.result(incomplete),
     wideIntegers,
+    exactIntegers,
     dates,
   });
   if (bytes.length < 40 || !hasBinaryPlistSignature(bytes)) return result(true);
@@ -263,7 +275,8 @@ export const scanBinaryPlistScalars = (
     false,
     "binary-plist",
   );
-  const objectOffsets: number[] = [];
+  // Shared table entries refer to the same source facts. Keep first-entry order.
+  const objectOffsets = new Set<number>();
   let incomplete = false;
   for (let index = 0; index < count; index += 1) {
     const rawOffset = sourceLayout.objectOffset(index);
@@ -277,50 +290,29 @@ export const scanBinaryPlistScalars = (
       incomplete = true;
       continue;
     }
-    objectOffsets.push(offset);
+    objectOffsets.add(offset);
   }
-  const sortedOffsets = [...new Set(objectOffsets)].sort((a, b) => a - b);
-  const validOffsets = new Set<number>();
-  for (const offset of sortedOffsets) {
-    const encodedEnd = binaryPlistObjectEnd(
-      bytes,
-      offset,
-      trailer,
-      referenceWidth,
-    );
-    if (encodedEnd === undefined) {
-      incomplete = true;
-      continue;
-    }
-    validOffsets.add(offset);
-  }
-  const visitedOffsets = new Set<number>();
   for (const offset of objectOffsets) {
-    if (!visitedOffsets.has(offset)) {
-      const marker = bytes[offset] ?? 0;
-      if (
-        marker === 0x33 &&
-        offset + 9 <= datesEnd &&
-        (scalarPlan === undefined ||
-          containsSortedOffset(scalarPlan.reachableDateOffsets, offset))
-      ) {
-        const payloadOffset = offset + 1;
-        dates.push({
-          offset,
-          payloadOffset,
-          secondsSince2001: reader.f64(payloadOffset),
-        });
-      }
+    const marker = bytes[offset] ?? 0;
+    if (
+      marker === 0x33 &&
+      offset + 9 <= datesEnd &&
+      (scalarPlan === undefined ||
+        containsSortedOffset(scalarPlan.reachableDateOffsets, offset))
+    ) {
+      const payloadOffset = offset + 1;
+      dates.push({
+        offset,
+        payloadOffset,
+        secondsSince2001: reader.f64(payloadOffset),
+      });
     }
-    if (!validOffsets.has(offset)) {
+    if (
+      binaryPlistObjectEnd(bytes, offset, trailer, referenceWidth) === undefined
+    ) {
       incomplete = true;
       continue;
     }
-    // Several table entries may share one record. Its source facts are
-    // identical for every entry, so observe them once.
-    if (visitedOffsets.has(offset)) continue;
-    visitedOffsets.add(offset);
-    const marker = bytes[offset] ?? 0;
     const type = marker >> 4;
     if (type === 3 && marker === 0x33) {
       if (offset + 9 > offsetTable) incomplete = true;
@@ -337,7 +329,10 @@ export const scanBinaryPlistScalars = (
       containsSortedOffset(scalarPlan.reachableNumericOffsets, offset);
     if (type === 1 && width === 8) {
       const value = reader.i64(offset + 1);
-      if (isReachable) output.integer(value);
+      if (isReachable) {
+        output.integer(value);
+        if (!isSafeIntegerValue(value)) exactIntegers.push({ offset, value });
+      }
     } else if (type === 1 && width === 16) {
       const value = BigInt.asIntN(
         128,
@@ -345,6 +340,7 @@ export const scanBinaryPlistScalars = (
       );
       if (isReachable) {
         output.integer(value);
+        if (!isSafeIntegerValue(value)) exactIntegers.push({ offset, value });
         if (
           scalarPlan === undefined ||
           containsSortedOffset(scalarPlan.reachableWideIntegerOffsets, offset)
