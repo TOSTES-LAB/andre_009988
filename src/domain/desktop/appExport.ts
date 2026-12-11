@@ -46,7 +46,7 @@ import {
   type TraversingSeedPath,
 } from "./seedDocument.js";
 import { posix } from "node:path";
-import { roleFacts, stateDirectoryOf } from "./stateRoles.js";
+import { relativeHomePath, roleFacts, stateDirectoryOf } from "./stateRoles.js";
 import { shellQuote } from "./shellQuote.js";
 
 /** agentenv-framework release targeted by the exported class. */
@@ -219,11 +219,7 @@ const portableRelative = (path: string): string | null => {
 export const capturedHomePlan = (capture: DesktopApplicationCapture) => {
   const { home } = capture.host;
   const relative = (path: string) =>
-    path === home
-      ? ""
-      : path.startsWith(`${home}/`)
-        ? path.slice(home.length + 1)
-        : null;
+    path === home ? "" : relativeHomePath(path, home);
   const portable = (path: string) => {
     const name = relative(path);
     return name === null ? null : portableRelative(name);
@@ -839,26 +835,20 @@ const scrubNotes = ({
   recovered = [],
 }: SeedScrubReport): string =>
   [
-    ...(scrubbed.length === 0
-      ? []
-      : [`\n  Rewritten: ${markdownPathList(scrubbed)}.`]),
-    ...(recompressed.length === 0
-      ? []
-      : [
-          `\n  ${String(recompressed.length)} gzip file(s) were compressed again only to clear their headers, their content unchanged.`,
-        ]),
-    ...(recovered.length === 0
-      ? []
-      : [
-          `\n- LibreOffice's list of the documents it had open, which would start it into document recovery instead of
+    scrubbed.length === 0
+      ? ""
+      : `\n  Rewritten: ${markdownPathList(scrubbed)}.`,
+    recompressed.length === 0
+      ? ""
+      : `\n  ${String(recompressed.length)} gzip file(s) were compressed again only to clear their headers, their content unchanged.`,
+    recovered.length === 0
+      ? ""
+      : `\n- LibreOffice's list of the documents it had open, which would start it into document recovery instead of
   its window, is left out of ${markdownPathList(recovered)}.`,
-        ]),
-    ...(unscrubbed.length === 0
-      ? []
-      : [
-          `\n- Still holding the capture host's name, user@host or home, in their name or in content QORVEX does not rewrite:
+    unscrubbed.length === 0
+      ? ""
+      : `\n- Still holding the capture host's name, user@host or home, in their name or in content QORVEX does not rewrite:
   ${markdownPathList(unscrubbed)}. Read them before sharing the bundle.`,
-        ]),
   ].join("");
 
 /** The bundle README: what was exported, how to run it, and what to keep in mind; a task's section follows. */
