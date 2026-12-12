@@ -4,7 +4,7 @@ import {
   artifactFileCeilingConstraint,
   artifactReadBudgetConstraint,
   assertArtifactReadActive,
-  closeArtifactResources,
+  closeArtifactScope,
   withStableArtifactHandle,
   ArtifactResourceScope,
 } from "../../resources/index.js";
@@ -14,7 +14,6 @@ import { projectOfflineArtifactFailure } from "../../providers/classifyProviderF
 import {
   BinaryResourceFailure,
   binaryResourceAllowance,
-  isNativeStructureFailure,
 } from "../../domain/binaryContainer.js";
 import { nativeStructureConstraint } from "../../domain/native/nativeStructureBudget.js";
 import {
@@ -44,8 +43,8 @@ export class MachoFunctionStartsProvider implements MachoFunctionStartsPort {
   readonly #resources = new ArtifactResourceScope();
 
   close(): Promise<void> {
-    return closeArtifactResources(
-      () => this.#resources.close(),
+    return closeArtifactScope(
+      this.#resources,
       MACHO_FUNCTION_STARTS_PROVIDER,
       OPERATION,
     );
@@ -119,8 +118,12 @@ const machoFunctionStartsFailure = (
           max_file_bytes: input.max_file_bytes,
         });
         if (readBudget !== undefined) return readBudget;
-        if (isNativeStructureFailure(failure))
-          return nativeStructureConstraint(OPERATION, failure, input.path);
+        const structure = nativeStructureConstraint(
+          OPERATION,
+          failure,
+          input.path,
+        );
+        if (structure !== undefined) return structure;
         if (
           !(failure instanceof BinaryResourceFailure) ||
           binaryResourceAllowance(failure, [

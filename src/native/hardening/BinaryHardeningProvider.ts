@@ -4,7 +4,7 @@ import { parseLimitConstraint } from "../../domain/parseFailureAnalysisError.js"
 import {
   artifactFileCeilingConstraint,
   artifactReadBudgetConstraint,
-  closeArtifactResources,
+  closeArtifactScope,
   withStableArtifactHandle,
   assertArtifactReadActive,
   ArtifactResourceScope,
@@ -25,7 +25,6 @@ import { BINARY_HARDENING_PROVIDER } from "../../domain/investigationProviders.j
 import {
   hasElfMagic,
   BinaryResourceFailure,
-  isNativeStructureFailure,
   binaryResourceCeiling,
 } from "../../domain/binaryContainer.js";
 import { readElfHardeningFromHandle } from "./ElfHardening.js";
@@ -42,8 +41,8 @@ export class BinaryHardeningProvider implements BinaryHardeningPort {
   readonly #resources = new ArtifactResourceScope();
 
   close(): Promise<void> {
-    return closeArtifactResources(
-      () => this.#resources.close(),
+    return closeArtifactScope(
+      this.#resources,
       BINARY_HARDENING_PROVIDER,
       OPERATION,
     );
@@ -142,18 +141,17 @@ const binaryHardeningFailure = (
         artifactReadBudgetConstraint(OPERATION, failure, {
           max_file_bytes: input.max_file_bytes,
         }) ??
-        (isNativeStructureFailure(failure)
-          ? nativeStructureConstraint(OPERATION, failure, input.path)
-          : failure instanceof BinaryResourceFailure
-            ? parseLimitConstraint(OPERATION, "capacity", failure, {
-                path: input.path,
-                ...fixedAllowanceOptions(
-                  "The binary hardening table-entry allowance",
-                  "parser",
-                  binaryResourceCeiling(failure),
-                ),
-              })
-            : undefined),
+        nativeStructureConstraint(OPERATION, failure, input.path) ??
+        (failure instanceof BinaryResourceFailure
+          ? parseLimitConstraint(OPERATION, "capacity", failure, {
+              path: input.path,
+              ...fixedAllowanceOptions(
+                "The binary hardening table-entry allowance",
+                "parser",
+                binaryResourceCeiling(failure),
+              ),
+            })
+          : undefined),
       fileSize: (failure) =>
         artifactFileCeilingConstraint(
           OPERATION,

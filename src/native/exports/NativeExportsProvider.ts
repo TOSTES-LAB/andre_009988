@@ -3,7 +3,7 @@ import { parseLimitConstraint } from "../../domain/parseFailureAnalysisError.js"
 import {
   artifactFileCeilingConstraint,
   artifactReadBudgetConstraint,
-  closeArtifactResources,
+  closeArtifactScope,
   withStableArtifactHandle,
   assertArtifactReadActive,
   yieldArtifactRead,
@@ -26,7 +26,6 @@ import {
   BinaryResourceFailure,
   binaryResourceAllowance,
   DEFAULT_NATIVE_STRUCTURE_BYTES,
-  isNativeStructureFailure,
 } from "../../domain/binaryContainer.js";
 import { nativeStructureConstraint } from "../../domain/native/nativeStructureBudget.js";
 import {
@@ -44,8 +43,8 @@ export class NativeExportsProvider implements NativeExportsPort {
   readonly #resources = new ArtifactResourceScope();
 
   close(): Promise<void> {
-    return closeArtifactResources(
-      () => this.#resources.close(),
+    return closeArtifactScope(
+      this.#resources,
       NATIVE_EXPORTS_PROVIDER,
       OPERATION,
     );
@@ -141,11 +140,10 @@ const nativeExportsFailure = (
         artifactReadBudgetConstraint(OPERATION, failure, {
           max_file_bytes: input.max_file_bytes,
         }) ??
-        (isNativeStructureFailure(failure)
-          ? nativeStructureConstraint(OPERATION, failure, input.path)
-          : failure instanceof BinaryResourceFailure
-            ? exportInventoryConstraint(failure, input.path)
-            : undefined),
+        nativeStructureConstraint(OPERATION, failure, input.path) ??
+        (failure instanceof BinaryResourceFailure
+          ? exportInventoryConstraint(failure, input.path)
+          : undefined),
       fileSize: (failure) =>
         artifactFileCeilingConstraint(
           OPERATION,

@@ -7,20 +7,18 @@ import { composeBinarySession } from "../../../../src/application/binary/BinaryS
 import { decompileDirectoryIndexSchema } from "../../../../src/contracts/decompileDirectory.js";
 import { parseEvidence } from "../../../../src/domain/evidence.js";
 import { KunaProvider } from "../../../../src/kuna/KunaProvider.js";
-import { elfNoteFixture } from "../../../../src/native/elf/ElfNotes.fixture.js";
 import { createApplicationMcpHarness } from "../../../fixtures/applicationMcpHarness.js";
 import { createTestTempDirectory } from "../../../fixtures/temporaryDirectory.js";
 import { setFakeKunaBehavior, writeFakeKuna } from "./fakeKuna.js";
-import { FUNCTIONS } from "./kunaSessionFixture.js";
+import { FUNCTIONS, writeKunaTarget } from "./kunaSessionFixture.js";
 
 const it = test.skipIf(process.platform === "win32");
 
 it("retains each written function's producer across an export resume", async () => {
   const root = await createTestTempDirectory("qorvex-kuna-directory-provenance-");
   const kuna = await writeFakeKuna(root, { functions: FUNCTIONS });
-  const target = join(root, "program");
   const output = join(root, "output");
-  await writeFile(target, elfNoteFixture({ bits: 64, type: 2 }));
+  const target = await writeKunaTarget(root);
   const run = async (cache: string, resume: boolean) => {
     const provider = new KunaProvider(
       { QORVEX_KUNA_COMMAND: kuna, QORVEX_KUNA_CACHE_DIR: join(root, cache) },

@@ -4,7 +4,7 @@ import { parseLimitConstraint } from "../domain/parseFailureAnalysisError.js";
 import { jsonValueByteLength } from "../domain/jsonValueByteLength.js";
 import { GO_BINARY_PROVIDER_IDENTITY } from "./GoBinaryProviderIdentity.js";
 import {
-  closeArtifactResources,
+  closeArtifactScope,
   withStableArtifactHandle,
   assertArtifactReadActive,
   yieldArtifactRead,
@@ -35,10 +35,7 @@ import {
   type GoBinaryImage,
 } from "./GoBinaryImage.js";
 import { requireSelectedNativeImageFromReader } from "../domain/apple/machoSliceSelection.js";
-import {
-  BinaryResourceFailure,
-  isNativeStructureFailure,
-} from "../domain/binaryContainer.js";
+import { BinaryResourceFailure } from "../domain/binaryContainer.js";
 import {
   NATIVE_STRUCTURE_BYTES,
   nativeStructureConstraint,
@@ -80,8 +77,8 @@ const failureFor = (
       path,
       description: "artifact",
       recognise: (failure, origin) => {
-        if (isNativeStructureFailure(failure))
-          return nativeStructureConstraint(OPERATION, failure, path);
+        const structure = nativeStructureConstraint(OPERATION, failure, path);
+        if (structure !== undefined) return structure;
         if (failure instanceof BinaryResourceFailure) {
           const parameter =
             failure.boundary === "search"
@@ -248,8 +245,8 @@ export class GoBinaryProvider implements GoBinaryPort {
   readonly #resources = new ArtifactResourceScope();
 
   close(): Promise<void> {
-    return closeArtifactResources(
-      () => this.#resources.close(),
+    return closeArtifactScope(
+      this.#resources,
       GO_BINARY_PROVIDER_IDENTITY,
       OPERATION,
     );
