@@ -707,54 +707,23 @@ it.skipIf(process.platform === "win32")(
     );
     const archive = join(root, "custom.tar.gz");
     await execute("tar", ["-czf", archive, "-C", packed, "runtime"]);
-    await writeFile(
-      join(home, ".claude.json"),
-      JSON.stringify({
-        mcpServers: {
-          qorvex: {
-            command: process.execPath,
-            args: ["/opt/qorvex/scripts/qorvex.mjs", "mcp"],
-            env: {
-              QORVEX_DOCKER_COMMAND: docker,
-              QORVEX_BUILD_COMPUTER_QORVEX_ARCHIVE: archive,
-              QORVEX_AGENT_ENV_COMMAND: join(bin, "agent-env"),
+    const writeRegistration = (runner: string) =>
+      writeFile(
+        join(home, ".claude.json"),
+        JSON.stringify({
+          mcpServers: {
+            qorvex: {
+              command: process.execPath,
+              args: ["/opt/qorvex/scripts/qorvex.mjs", "mcp"],
+              env: {
+                QORVEX_DOCKER_COMMAND: docker,
+                QORVEX_BUILD_COMPUTER_QORVEX_ARCHIVE: archive,
+                QORVEX_AGENT_ENV_COMMAND: runner,
+              },
             },
           },
-        },
-      }),
-    );
-    const facts = await readFacts(
-      {
-        HOME: home,
-        USERPROFILE: home,
-        PATH: `${bin}:/usr/bin:/bin`,
-        XDG_CACHE_HOME: join(root, "cache"),
-      },
-      ["claude_code"],
-    );
-    expect(facts.registrations[0]).toMatchObject({
-      registered: true,
-      unrecorded: [],
-      unresolved: [],
-    });
-    expect(facts.registrations[0]?.differing ?? []).toEqual([]);
-    expect(facts.registrations[0]?.unchecked ?? []).toEqual([]);
-    expect((await readFile(pythonCalls, "utf8")).split("\n")).toContain("-I");
-    expect(JSON.stringify(facts.registrations)).not.toContain(root);
-    const registration = (runner: string) =>
-      JSON.stringify({
-        mcpServers: {
-          qorvex: {
-            command: process.execPath,
-            args: ["/opt/qorvex/scripts/qorvex.mjs", "mcp"],
-            env: {
-              QORVEX_DOCKER_COMMAND: docker,
-              QORVEX_BUILD_COMPUTER_QORVEX_ARCHIVE: archive,
-              QORVEX_AGENT_ENV_COMMAND: runner,
-            },
-          },
-        },
-      });
+        }),
+      );
     const clientFacts = () =>
       readFacts(
         {
@@ -765,37 +734,32 @@ it.skipIf(process.platform === "win32")(
         },
         ["claude_code"],
       );
-    await writeFile(
-      join(home, ".claude.json"),
-      registration(join(root, "missing-runner")),
-    );
+    await writeRegistration(join(bin, "agent-env"));
+    const facts = await clientFacts();
+    expect(facts.registrations[0]).toMatchObject({
+      registered: true,
+      unrecorded: [],
+      unresolved: [],
+    });
+    expect(facts.registrations[0]?.differing ?? []).toEqual([]);
+    expect(facts.registrations[0]?.unchecked ?? []).toEqual([]);
+    expect((await readFile(pythonCalls, "utf8")).split("\n")).toContain("-I");
+    expect(JSON.stringify(facts.registrations)).not.toContain(root);
+    await writeRegistration(join(root, "missing-runner"));
     expect((await clientFacts()).registrations[0]?.unchecked).toContain(
       "QORVEX_BUILD_COMPUTER_QORVEX_ARCHIVE",
     );
     const wrapper = join(root, "wrapper");
     await program(wrapper, 'echo "agent-env 0.9.1431"');
-    await writeFile(join(home, ".claude.json"), registration(wrapper));
+    await writeRegistration(wrapper);
     expect((await clientFacts()).registrations[0]?.unchecked).toContain(
       "QORVEX_BUILD_COMPUTER_QORVEX_ARCHIVE",
     );
-    await writeFile(
-      join(home, ".claude.json"),
-      registration(join(bin, "agent-env")),
-    );
+    await writeRegistration(join(bin, "agent-env"));
     await rm(archive);
-    expect(
-      (
-        await readFacts(
-          {
-            HOME: home,
-            USERPROFILE: home,
-            PATH: `${bin}:/usr/bin:/bin`,
-            XDG_CACHE_HOME: join(root, "cache"),
-          },
-          ["claude_code"],
-        )
-      ).registrations[0]?.differing,
-    ).toContain("QORVEX_BUILD_COMPUTER_QORVEX_ARCHIVE");
+    expect((await clientFacts()).registrations[0]?.differing).toContain(
+      "QORVEX_BUILD_COMPUTER_QORVEX_ARCHIVE",
+    );
   },
 );
 

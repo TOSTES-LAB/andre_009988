@@ -62,7 +62,7 @@ reads the stored members, including `text.bin`, to hash them.
 ## CLI
 
 ```sh
-qorvex inspect-artifact ./SLUS_000.01 --detail summary --json
+qorvex inspect-artifact ./SLUS_000.01 --detail summary --evidence_output psx-evidence.json --json
 qorvex extract-artifact ./SLUS_000.01 --json
 ```
 

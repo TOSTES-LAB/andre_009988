@@ -85,7 +85,7 @@ only up to 16 MiB. A larger or invalid JSON chunk stays a region, and
 ## CLI
 
 ```sh
-qorvex inspect-artifact Duck.glb --detail summary --json
+qorvex inspect-artifact Duck.glb --detail summary --evidence_output duck-evidence.json --json
 qorvex extract-artifact texture.ktx2 --json
 ```
 

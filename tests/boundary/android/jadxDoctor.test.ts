@@ -27,11 +27,16 @@ const inspectJadxProvider = (
 
 const it = test.skipIf(process.platform === "win32");
 
-it("publishes QORVEX_JADX_MCP_JAR as registration environment when the configured JAR validates", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-");
+const createDoctorInstallation = async (prefix: string) => {
+  const root = await createTestTempDirectory(prefix);
   const jar = join(root, "jadx-headless-mcp.jar");
   const javaHome = await createFakeJdk(root);
   await writeJadxJarInventory(jar);
+  return { jar, javaHome };
+};
+
+it("publishes the validated JAR and Java home with a healthy configuration check", async () => {
+  const { jar, javaHome } = await createDoctorInstallation("qorvex-jadx-doctor-");
 
   const inspection = await inspectJadxProvider({
     QORVEX_JADX_MCP_JAR: jar,
@@ -54,19 +59,6 @@ it("publishes QORVEX_JADX_MCP_JAR as registration environment when the configure
       },
     ],
   });
-});
-
-it("publishes JAVA_HOME alongside the JAR when the configured JAR validates", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-javahome-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  const javaHome = await createFakeJdk(root);
-  await writeJadxJarInventory(jar);
-
-  const inspection = await inspectJadxProvider({
-    QORVEX_JADX_MCP_JAR: jar,
-    JAVA_HOME: javaHome,
-  });
-
   expect(inspection.registrationEnvironment).toEqual({
     QORVEX_JADX_MCP_JAR: jar,
     JAVA_HOME: javaHome,
@@ -90,7 +82,7 @@ it("preserves the caller-selected JAR path when it is a symlink", async () => {
   expect(inspection.registrationEnvironment["QORVEX_JADX_MCP_JAR"]).toBe(link);
 });
 
-it("guides Java selection when the Java runtime is missing", async () => {
+it("classifies a missing Java runtime and directs recovery to JAVA_HOME", async () => {
   const root = await createTestTempDirectory("qorvex-jadx-doctor-remediation-");
   const jar = join(root, "jadx-headless-mcp.jar");
   await writeJadxJarInventory(jar);
@@ -100,12 +92,24 @@ it("guides Java selection when the Java runtime is missing", async () => {
     JAVA_HOME: join(root, "missing-jdk"),
   });
 
-  expect(inspection.checks[0]?.code).toBe("runtime_missing");
+  expect(inspection).toMatchObject({
+    configured: true,
+    available: false,
+    registrationEnvironment: {},
+    checks: [
+      {
+        name: "configuration",
+        ok: false,
+        code: "runtime_missing",
+        classification: "missing_dependency",
+      },
+    ],
+  });
   expect(inspection.checks[0]?.remediation).toContain("JAVA_HOME");
   expect(inspection.checks[0]?.remediation).not.toContain("QORVEX_JADX_MCP_JAR");
 });
 
-it("guides Java selection when JAVA_HOME is not an absolute path", async () => {
+it("classifies a relative JAVA_HOME as configuration drift and directs recovery", async () => {
   const root = await createTestTempDirectory("qorvex-jadx-doctor-options-");
   const jar = join(root, "jadx-headless-mcp.jar");
   await writeJadxJarInventory(jar);
@@ -115,6 +119,7 @@ it("guides Java selection when JAVA_HOME is not an absolute path", async () => {
     JAVA_HOME: "relative/path",
   });
 
+  expect(inspection.checks[0]?.classification).toBe("config_drift");
   expect(inspection.checks[0]?.code).toBe("open_options_invalid");
   expect(inspection.checks[0]?.remediation).toContain("JAVA_HOME");
   expect(inspection.checks[0]?.remediation).not.toContain("QORVEX_JADX_MCP_JAR");
@@ -196,36 +201,10 @@ it("publishes no registration environment when the configured JAR fails validati
   expect(inspection.checks[0]?.detail).toContain("QORVEX_JADX_MCP_JAR");
 });
 
-it("classifies a missing Java runtime as a missing dependency", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-runtime-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  await writeJadxJarInventory(jar);
-
-  const inspection = await inspectJadxProvider({
-    QORVEX_JADX_MCP_JAR: jar,
-    JAVA_HOME: join(root, "missing-jdk"),
-  });
-
-  expect(inspection).toMatchObject({
-    configured: true,
-    available: false,
-    registrationEnvironment: {},
-    checks: [
-      {
-        name: "configuration",
-        ok: false,
-        code: "runtime_missing",
-        classification: "missing_dependency",
-      },
-    ],
-  });
-});
-
 it("guides JVM option correction when QORVEX_JADX_HEAP_MIB is invalid", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-heap-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  const javaHome = await createFakeJdk(root);
-  await writeJadxJarInventory(jar);
+  const { jar, javaHome } = await createDoctorInstallation(
+    "qorvex-jadx-doctor-heap-",
+  );
 
   const inspection = await inspectJadxProvider({
     QORVEX_JADX_MCP_JAR: jar,
@@ -239,10 +218,9 @@ it("guides JVM option correction when QORVEX_JADX_HEAP_MIB is invalid", async ()
 });
 
 it("publishes validated JVM resource overrides in the registration environment", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-overrides-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  const javaHome = await createFakeJdk(root);
-  await writeJadxJarInventory(jar);
+  const { jar, javaHome } = await createDoctorInstallation(
+    "qorvex-jadx-doctor-overrides-",
+  );
 
   const inspection = await inspectJadxProvider({
     QORVEX_JADX_MCP_JAR: jar,
@@ -261,10 +239,9 @@ it("publishes validated JVM resource overrides in the registration environment",
 });
 
 it("publishes and reports a validated operation deadline", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-deadline-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  const javaHome = await createFakeJdk(root);
-  await writeJadxJarInventory(jar);
+  const { jar, javaHome } = await createDoctorInstallation(
+    "qorvex-jadx-doctor-deadline-",
+  );
 
   const inspection = await inspectJadxProvider({
     QORVEX_JADX_MCP_JAR: jar,
@@ -284,10 +261,9 @@ it("publishes and reports a validated operation deadline", async () => {
 });
 
 it("guides deadline correction when QORVEX_JADX_OPERATION_TIMEOUT_MS is invalid", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-bad-deadline-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  const javaHome = await createFakeJdk(root);
-  await writeJadxJarInventory(jar);
+  const { jar, javaHome } = await createDoctorInstallation(
+    "qorvex-jadx-doctor-bad-deadline-",
+  );
 
   const inspection = await inspectJadxProvider({
     QORVEX_JADX_MCP_JAR: jar,
@@ -349,12 +325,13 @@ it("remediates an unsupported host with platform guidance", async () => {
   expect(inspection.checks[0]?.remediation).toContain("Linux");
 });
 
-it("guides Windows native package correction when process ownership is unavailable", async () => {
+it("classifies missing Windows native controls and directs package recovery", async () => {
   const inspection = await inspectJadxProvider(
     { QORVEX_JADX_MCP_JAR: "/opt/jadx-headless-mcp.jar" },
     { platform: "win32", architecture: "x64" },
   );
 
+  expect(inspection.checks[0]?.classification).toBe("missing_dependency");
   expect(inspection.checks[0]?.code).toBe("runtime_missing");
   expect(inspection.checks[0]?.remediation).toContain(
     "Windows x64 QORVEX package",
@@ -362,7 +339,7 @@ it("guides Windows native package correction when process ownership is unavailab
   expect(inspection.checks[0]?.remediation).not.toContain("JAVA_HOME");
 });
 
-it("guides Java probe correction when the module listing is unparseable", async () => {
+it("retains Java probe diagnostics and directs recovery for unparseable modules", async () => {
   const root = await createTestTempDirectory("qorvex-jadx-doctor-unparseable-");
   const jar = join(root, "jadx-headless-mcp.jar");
   await writeJadxJarInventory(jar);
@@ -382,50 +359,6 @@ it("guides Java probe correction when the module listing is unparseable", async 
   expect(inspection.checks[0]?.code).toBe("version_unresolved");
   expect(inspection.checks[0]?.remediation).toContain("java --list-modules");
   expect(inspection.checks[0]?.remediation).not.toContain("QORVEX_JADX_MCP_JAR");
-});
-
-it("classifies missing Windows native artifacts as missing dependencies", async () => {
-  const inspection = await inspectJadxProvider(
-    { QORVEX_JADX_MCP_JAR: "/opt/jadx-headless-mcp.jar" },
-    { platform: "win32", architecture: "x64" },
-  );
-
-  expect(inspection.checks[0]?.code).toBe("runtime_missing");
-  expect(inspection.checks[0]?.classification).toBe("missing_dependency");
-});
-
-it("classifies malformed JAVA_HOME as configuration drift", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-javahome-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  await writeJadxJarInventory(jar);
-
-  const inspection = await inspectJadxProvider({
-    QORVEX_JADX_MCP_JAR: jar,
-    JAVA_HOME: "relative/path",
-  });
-
-  expect(inspection.checks[0]?.code).toBe("open_options_invalid");
-  expect(inspection.checks[0]?.classification).toBe("config_drift");
-});
-
-it("preserves Java probe diagnostics in doctor output", async () => {
-  const root = await createTestTempDirectory("qorvex-jadx-doctor-probe-");
-  const jar = join(root, "jadx-headless-mcp.jar");
-  await writeJadxJarInventory(jar);
-  const javaHome = join(root, "fake-jdk-unparseable");
-  const bin = join(javaHome, "bin");
-  const java = join(bin, "java");
-  await mkdir(bin, { recursive: true });
-  // Emits jdk.compiler but no parseable java.base version.
-  await writeFile(java, `#!/bin/sh\nprintf 'jdk.compiler@21\\n'\n`);
-  await chmod(java, 0o700);
-
-  const inspection = await inspectJadxProvider({
-    QORVEX_JADX_MCP_JAR: jar,
-    JAVA_HOME: javaHome,
-  });
-
-  expect(inspection.checks[0]?.code).toBe("version_unresolved");
   expect(inspection.checks[0]?.details).toMatchObject({
     java_executable: expect.any(String),
   });

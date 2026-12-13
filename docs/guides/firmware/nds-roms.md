@@ -104,7 +104,7 @@ when it is handed one directly.
 ## CLI
 
 ```sh
-qorvex inspect-artifact game.nds --detail summary --json
+qorvex inspect-artifact game.nds --detail summary --evidence_output nds-evidence.json --json
 qorvex extract-artifact game.nds --json
 ```
 

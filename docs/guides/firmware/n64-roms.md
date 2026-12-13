@@ -118,7 +118,7 @@ the file size, at least 256 MiB.
 ## CLI
 
 ```sh
-qorvex inspect-artifact ./game.z64 --detail summary --json
+qorvex inspect-artifact ./game.z64 --detail summary --evidence_output n64-evidence.json --json
 qorvex extract-artifact ./game.z64 --json
 ```
 

@@ -84,7 +84,7 @@ still reads the stored members, including `program.bin`, to hash them.
 ## CLI
 
 ```sh
-qorvex inspect-artifact ./game.gb --detail summary --json
+qorvex inspect-artifact ./game.gb --detail summary --evidence_output gameboy-evidence.json --json
 qorvex extract-artifact ./game.gbc --json
 ```
 
