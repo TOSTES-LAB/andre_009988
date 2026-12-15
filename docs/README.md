@@ -126,6 +126,7 @@ The [QORVEX website](https://qorvex.tools/) has worked examples and product page
 - [Android Verified Boot vbmeta images](guides/firmware/android-vbmeta.md)
 - [Android sparse images](guides/firmware/android-sparse-image.md)
 - [UBI images](guides/firmware/ubi-images.md)
+- [Linux romfs images](guides/firmware/romfs-images.md)
 - [Flattened devicetree inspection](devicetree.md)
 - [ESP flash images](esp-flash-image.md)
 - [ESP-IDF NVS partitions](guides/firmware/esp-nvs.md)
