@@ -56,8 +56,6 @@ it("names the executable or the fixed locations tried before PATH", () => {
 it.runIf(process.platform === "darwin")(
   "confirms owned cleanup on macOS when QORVEX's own PATH cannot find ps",
   async () => {
-    // Ownership inspection reads QORVEX's environment; an unusable PATH must not
-    // turn a confirmable launch and cleanup into an incomplete one.
     vi.stubEnv("PATH", "/nonexistent-qorvex-path");
     const launch = await spawnOwnedProviderProcess({
       command: process.execPath,

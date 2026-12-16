@@ -6,7 +6,6 @@ import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 import java.util.List;
 
-// Create addressable entries without decoding their instructions or analyzing calls.
 public class ReaSelectedProjectSeeds extends GhidraScript {
     @Override public void run() throws Exception {
         for (String name : List.of("qorvex_project_leaf", "qorvex_project_caller", "qorvex_project_other")) {

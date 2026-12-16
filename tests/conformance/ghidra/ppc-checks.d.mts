@@ -30,7 +30,6 @@ export interface PowerPc64ReadelfFacts {
     | "qorvex_ppc64_marker",
     string
   >;
-  /** ELFv2 local entry addresses of the functions with a TOC prologue. */
   localEntries: Record<"qorvex_ppc64_entry" | "qorvex_ppc64_leaf", string>;
 }
 export function parsePowerPcReadelf(text: string): PowerPcReadelfFacts;

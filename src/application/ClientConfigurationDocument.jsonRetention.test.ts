@@ -242,3 +242,12 @@ it.each(["object", "array"])(
     );
   },
 );
+
+it("repairs thousands of comments and trailing commas without rewriting numeric tokens", () => {
+  const rows = Array.from({ length: 4096 }, () => "[/*note*/1e+03,]");
+  const source = `{"mcpServers":{"qorvex":{"command":"old-qorvex","items":[${rows.join(",")},],},},}`;
+  const output = replaceLauncher(source, "fx");
+  expect(output).toBe(
+    `{"mcpServers":{"qorvex":{"command":"new-qorvex","items":[${rows.map(() => "[ 1e+03]").join(",")}]}}}`,
+  );
+});
