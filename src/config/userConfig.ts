@@ -24,6 +24,7 @@ export const PERSISTED_SETTINGS = [
   "QORVEX_ILSPY_CMD_PATH",
   "HOPPER_LAUNCHER_PATH",
   "QORVEX_WABT_BIN_DIRECTORY",
+  "QORVEX_KUNA_COMMAND",
 ] as const;
 
 export type PersistedSetting = (typeof PERSISTED_SETTINGS)[number];
@@ -36,6 +37,7 @@ export type PersistedSetting = (typeof PERSISTED_SETTINGS)[number];
 const PROVIDER_OWNED_ABSOLUTE_SETTINGS = [
   "QORVEX_JADX_MCP_JAR",
   "QORVEX_WABT_BIN_DIRECTORY",
+  "QORVEX_KUNA_COMMAND",
 ] as const satisfies readonly PersistedSetting[];
 export type UserSettings = Partial<Record<PersistedSetting, string>>;
 

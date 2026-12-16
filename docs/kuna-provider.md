@@ -36,6 +36,11 @@ export QORVEX_KUNA_COMMAND=/absolute/path/to/kuna
 qorvex doctor --provider kuna
 ```
 
+To keep the path without exporting it in every shell or editing each client
+registration, save it once with
+`qorvex config --set QORVEX_KUNA_COMMAND=/absolute/path/to/kuna`. An environment value
+still wins over the saved one.
+
 Doctor and runtime share one readiness decision: valid Kuna settings and a
 `QORVEX_KUNA_COMMAND` that is an executable regular file. Doctor reports it as the
 `installation` check, and the provider is available when it passes. Doctor also

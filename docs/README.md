@@ -11,6 +11,7 @@ The [QORVEX website](https://qorvex.tools/) has worked examples and product page
 - [Client configuration and troubleshooting](getting-started/client-configuration.md)
 - [CLI and Evidence](getting-started/cli.md)
 - [Guided MCP prompts and completion](getting-started/mcp-prompts.md)
+- [A temporary MCP session](getting-started/temporary-mcp-session.md)
 
 ## Desktop applications
 
@@ -228,6 +229,8 @@ The [QORVEX website](https://qorvex.tools/) has worked examples and product page
 - [Directory identity](reference/directory-identity.md)
 - [Reconstruction obligation ledgers](reference/reconstruction-obligation-ledgers.md)
 - [Reconstruction coverage](reconstruction-coverage.md)
+- [QORVEX guide](qorvex-guide.md)
+- [Architecture patterns](architecture-patterns.md)
 
 ## Development and verification
 
