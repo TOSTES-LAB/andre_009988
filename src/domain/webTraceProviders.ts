@@ -1,4 +1,3 @@
-/** Identities of the captured-source interpretation workflows. */
 export const WEB_SOURCE_LOCATION_PROVIDER = {
   id: "qorvex-web-source-location",
   name: "QORVEX captured source-map point trace",

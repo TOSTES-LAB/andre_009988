@@ -143,7 +143,6 @@ it("publishes no registration environment when QORVEX_JADX_MCP_JAR is unset", as
       },
     ],
   });
-  // The recovery names where to obtain the exact audited JAR.
   expect(inspection.checks[0]?.remediation).toContain(JADX_RELEASE.url);
   expect(inspection.checks[0]?.remediation).toContain(JADX_RELEASE.sha256);
 });
@@ -343,7 +342,6 @@ it("retains Java probe diagnostics and directs recovery for unparseable modules"
   const root = await createTestTempDirectory("qorvex-jadx-doctor-unparseable-");
   const jar = join(root, "jadx-headless-mcp.jar");
   await writeJadxJarInventory(jar);
-  // Fake JDK whose module listing lacks a parseable java.base version.
   const javaHome = join(root, "fake-jdk");
   const bin = join(javaHome, "bin");
   const java = join(bin, "java");

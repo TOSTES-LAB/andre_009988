@@ -159,6 +159,7 @@ The [QORVEX website](https://qorvex.tools/) has worked examples and product page
 - [Python packaged applications](python-packaged-applications.md)
 - [Debian package inspection](deb-package.md)
 - [CPython pyc inspection](python-pyc.md)
+- [Python wheel inspection](guides/artifacts/python-wheel.md)
 - [Lua precompiled chunks](guides/artifacts/lua-bytecode.md)
 - [Erlang BEAM files](erlang-beam.md)
 - [Godot PCK archives](godot-pck.md)

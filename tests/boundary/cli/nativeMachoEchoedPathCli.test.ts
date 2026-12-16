@@ -16,7 +16,6 @@ const environment = {
   QORVEX_ANALYSIS_PROVIDER: "auto",
 } as const;
 
-// dyld_info echoes the operand path before its records.
 const FORGED_NAME = [
   "tool",
   "Load command 99",

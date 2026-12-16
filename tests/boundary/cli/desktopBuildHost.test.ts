@@ -11,7 +11,6 @@ import { DESKTOP_EXPORT_FRAMEWORK_VERSION } from "../../../src/domain/desktop/ap
 
 const checkSchema = z.object({ name: z.string(), ok: z.boolean() }).loose();
 
-/** A host whose Docker refuses this user and whose Claude Code registration records one build setting. */
 const buildHost = async (launcher = "/opt/qorvex/scripts/qorvex.mjs") => {
   const root = await createTestTempDirectory("qorvex-desktop-build-cli-");
   const bin = join(root, "bin");

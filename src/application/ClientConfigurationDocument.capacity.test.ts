@@ -41,7 +41,6 @@ describe("TOML configuration source capacity", () => {
         (_, index) =>
           `[foreign.entry_${index}]\nvalue = ${index}\nnote = """first\n# [mcp_servers.qorvex]\nlast"""\nitems = [\n${index},\n]\n`,
       ).join("");
-      // Include a BOM, an empty value, and a final statement without a newline.
       const original =
         "\uFEFF" +
         `${prefix}[mcp_servers.qorvex]\ncommand = "previous"\n[tail]\nempty = ""\nlast = 7`.replaceAll(

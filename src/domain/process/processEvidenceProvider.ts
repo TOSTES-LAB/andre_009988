@@ -1,13 +1,11 @@
 import type { EvidenceProvider } from "../evidence.js";
 
-/** Canonical provider identity for controlled process capture Evidence. */
 export const PROCESS_PROVIDER = {
   id: "qorvex-process",
   name: "QORVEX process capture",
   version: "3",
 } as const;
 
-/** Admit current and previously emitted names for the same v3 process provider. */
 export const isProcessEvidenceProvider = (
   provider: EvidenceProvider,
 ): boolean =>

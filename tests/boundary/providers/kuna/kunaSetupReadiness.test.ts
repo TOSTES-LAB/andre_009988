@@ -34,7 +34,6 @@ test.each([
       QORVEX_KUNA_COMMAND: command,
       QORVEX_KUNA_CACHE_DIR: cachePath,
     });
-    // Readiness is runtime's admission; the cache is a health check beside it.
     expect(inspection.available).toBe(true);
     expect(inspection.checks[0]).toMatchObject({
       name: "installation",

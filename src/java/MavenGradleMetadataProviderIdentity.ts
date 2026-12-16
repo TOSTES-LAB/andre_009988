@@ -1,4 +1,3 @@
-/** Bundled reader identity; coordinates and requested versions are separate observed facts. */
 export const MAVEN_GRADLE_METADATA_PROVIDER_IDENTITY = {
   id: "qorvex-maven-gradle-metadata",
   name: "QORVEX Maven POM and Gradle module metadata reader",

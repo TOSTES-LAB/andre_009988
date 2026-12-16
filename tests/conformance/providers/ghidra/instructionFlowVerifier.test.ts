@@ -2,7 +2,6 @@ import { expect, it } from "vitest";
 import { verifyGhidraInstructionFlow } from "../../../../scripts/lib/real-ghidra-instruction-flow.mjs";
 
 const leaf = { address: "0x100", value: "qorvex_ghidra_inventory_leaf" };
-// Static decoder controls from inventory.c; no fixture bytes are executed.
 const controls = [
   ["0x200", "qorvex_ghidra_flow_return", "RET", "c3"],
   ["0x210", "qorvex_ghidra_flow_cleanup_return", "RET", "c21000"],

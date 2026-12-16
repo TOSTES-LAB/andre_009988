@@ -20,7 +20,6 @@ const options = {
 it("leaves an unset ceiling out of the Hopper bootstrap", () => {
   const source = bridgeBootstrapSource(session, options, true, "/target");
   expect(source).not.toContain("QORVEX_BRIDGE_MAX_REQUEST_BYTES");
-  // The reconnect control is a fixed 30-second bridge value, not a launch setting.
   expect(source).toContain("QORVEX_RECONNECT_TIMEOUT_SECONDS = 30\n");
   expect(source).toContain("exec(compile");
 });

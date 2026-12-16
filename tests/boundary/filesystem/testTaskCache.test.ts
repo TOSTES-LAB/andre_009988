@@ -104,8 +104,6 @@ it.skipIf(process.platform === "android")(
         "prepared\n",
       );
     }
-    // Provider jobs receive the producer's cache in a fresh checkout, not its
-    // outputs. Turbo must restore identical inputs and rebuild changed ones.
     const consumer = await createTestTempDirectory("qorvex-cache-consumer-");
     await cp(root, consumer, {
       recursive: true,

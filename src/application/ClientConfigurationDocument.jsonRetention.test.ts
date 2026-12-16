@@ -207,3 +207,38 @@ it("keeps the source gap when a comment precedes the removed registration", () =
     expectResultValue(parseClientConfiguration(removed, "json")).servers,
   ).toEqual({ other: { command: "foo" } });
 });
+
+it("retains wide launcher metadata and updates only the last command", () => {
+  const fields = Array.from(
+    { length: 12000 },
+    (_, index) => `"field${index}":1e+03`,
+  ).join(",");
+  const source = `{"mcpServers":{"qorvex":{"command":"shadow",${fields},"command":"old-qorvex"}}}`;
+  expect(replaceLauncher(source, "fx")).toBe(
+    source.replace('"old-qorvex"', '"new-qorvex"'),
+  );
+});
+
+it.each(["object", "array"])(
+  "retains unrelated source tokens across a wide %s child edit",
+  (parent) => {
+    const count = 131_072;
+    const wrap = (values: number[]) =>
+      parent === "object" ? { values } : [values];
+    const original = JSON.stringify(wrap(Array<number>(count).fill(0)));
+    const replacement = wrap(Array<number>(count).fill(1));
+    const source = `{"opaque":9007199254740993,"mcpServers":{"qorvex":{"command":"qorvex","data":${original}}}}`;
+    const parsed = expectResultValue(parseClientConfiguration(source, "json"));
+    const edited = withClientServers(
+      parsed,
+      { qorvex: { command: "qorvex", data: replacement } },
+      HOST_PLATFORM.platform,
+    );
+    const result = serializeClientConfiguration(edited, "json", source, [
+      clientServerPath(parsed, "qorvex"),
+    ]);
+    expect(expectResultValue(result)).toBe(
+      source.replace(original, JSON.stringify(replacement)),
+    );
+  },
+);

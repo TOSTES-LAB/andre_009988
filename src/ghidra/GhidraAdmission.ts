@@ -8,18 +8,14 @@ import type {
   UnavailableGhidraInstallation,
 } from "./GhidraInstallation.js";
 
-/** The selected database mode is not part of Windows P0 authority. */
 export const EXISTING_PROJECT_WINDOWS_UNAVAILABLE =
   "An existing Ghidra project cannot be opened on the Windows launch path.";
 
-/** Windows P0 imports targets into ephemeral projects only. */
 export const EXISTING_PROJECT_WINDOWS_REMEDIATION =
   "Unset QORVEX_GHIDRA_PROJECT_PATH in the environment that starts QORVEX to import targets into an ephemeral project, or open the existing project on a supported Linux or macOS host; restart QORVEX after changing the environment.";
 
-/** Why Ghidra's local prerequisites refuse an inspected installation. */
 export type GhidraAdmissionRefusal =
   | {
-      /** QORVEX_GHIDRA_PROJECT_PATH selects a project the Windows launch path cannot open. */
       readonly kind: "existing_project_unsupported_host";
       readonly installation: GhidraInstallationInspection;
     }
@@ -36,15 +32,7 @@ export type GhidraAdmissionRefusal =
       >;
     };
 
-/**
- * Ghidra's admission of an inspected installation: the one decision doctor
- * and the provider's readiness both project, so they cannot disagree. An
- * existing project (QORVEX_GHIDRA_PROJECT_PATH) needs a POSIX host, the
- * installation must be usable, and a Windows installation also needs Windows
- * native authority. Nothing is created and Ghidra is not launched.
- */
 export type GhidraAdmission = {
-  /** Windows native authority, observed for a Windows installation only. */
   readonly windowsNative: WindowsNativeReadiness | undefined;
 } & (
   | {
@@ -57,7 +45,6 @@ export type GhidraAdmission = {
 export const admitGhidraInstallation = (
   installation: GhidraInstallationInspection,
   selection: {
-    /** Whether QORVEX_GHIDRA_PROJECT_PATH selects an existing project. */
     readonly existingProject: boolean;
   },
 ): GhidraAdmission => {

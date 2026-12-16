@@ -47,8 +47,6 @@ cliTest(
   async ({ cli }) => {
     const root = await createTestTempDirectory("qorvex-safetensors-producer-");
     const path = join(root, "producer.safetensors");
-    // The complete bytes are emitted by Rust serialize and independently read by
-    // Rust deserialize. Do not rebuild this carrier with QORVEX's fixture writer.
     const bytes = Buffer.from(oracle.file_base64, "base64");
     expect(bytes.length).toBe(oracle.file_size);
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(
