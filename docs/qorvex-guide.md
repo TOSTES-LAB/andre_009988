@@ -58,7 +58,9 @@ Requirements, supported agents, and engine configuration are in [Installation an
 - Static analysis first; runtime/process capture only when needed, in a safe environment.
 - Ask the agent to cite Evidence IDs and label observation / inference / unknown, and list limitations.
 - Only software you own or are authorized to examine.
-- Keep updated: `qorvex update` (then re-run the setup command it prints) — QORVEX ships frequently.
+- Update the installation your agent uses, then restart the affected agent.
+  - For [npx setup](getting-started/installation.md#package-runners-and-global-installation), run `npx qorvex-agents@latest setup` and review the registration changes before approving them.
+  - For a [global npm or Bun installation](getting-started/installation.md#update-the-owning-installation), run `qorvex update`. Review any integration maintenance it proposes.
 - For large targets use summaries / paged views instead of loading everything.
 
 ### CLI Evidence patterns
