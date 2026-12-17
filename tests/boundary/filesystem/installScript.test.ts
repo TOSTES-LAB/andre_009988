@@ -71,11 +71,12 @@ describe("installer Node.js admission", () => {
 });
 
 describe("curl installer scenarios", () => {
-  it("installs only the environment-selected QORVEX CLI without a terminal", async () => {
+  it("installs the environment-selected QORVEX CLI without curl or a terminal", async () => {
     const fixture = await createFixture();
+    await rm(join(fixture.bin, "curl"));
     const result = await runInstaller(fixture, [], {
       QORVEX_VERSION: "0.3.0",
-      FAKE_CURL_FAIL: "1",
+      PATH: fixture.bin,
     });
     expect(result.stdout).toContain("QORVEX 0.3.0 is installed");
     expect(result.stdout).toContain("Run ");
@@ -84,6 +85,21 @@ describe("curl installer scenarios", () => {
     );
     expect(await readFile(fixture.reaLog, "utf8")).toBe("--version\n");
     expect(await readdir(fixture.temporary)).toEqual([]);
+  });
+
+  it("plans an explicit pinned version without curl or an npm install", async () => {
+    const fixture = await createFixture();
+    await rm(join(fixture.bin, "curl"));
+    const result = await runInstaller(
+      fixture,
+      ["--version", "0.3.0", "--dry-run"],
+      { PATH: fixture.bin },
+    );
+    expect(result.stdout).toContain("qorvex-agents@0.3.0");
+    expect(result.stdout).toContain("no changes made");
+    await expect(readFile(fixture.npmLog, "utf8")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 
   it("plans the latest QORVEX release without invoking npm", async () => {
@@ -175,16 +191,17 @@ describe("curl installer scenarios", () => {
     },
   );
 
-  it("reports exact recovery when curl is missing", async () => {
+  it("requires curl only for latest release lookup and does not invoke npm", async () => {
     const fixture = await createFixture();
     await rm(join(fixture.bin, "curl"));
     await expect(
-      runInstaller(fixture, ["--version", "0.3.0"], {
-        PATH: fixture.bin,
-      }),
+      runInstaller(fixture, [], { PATH: fixture.bin }),
     ).rejects.toMatchObject({
       stderr:
-        "QORVEX installation failed: curl is required. Install curl, then rerun this installer.\n",
+        "QORVEX installation failed: curl is required to look up the latest QORVEX release. Install curl or pass --version VERSION, then retry.\n",
+    });
+    await expect(readFile(fixture.npmLog, "utf8")).rejects.toMatchObject({
+      code: "ENOENT",
     });
   });
 });

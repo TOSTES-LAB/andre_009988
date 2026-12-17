@@ -65,6 +65,12 @@ const unestablishedMapping = (program: MachoProgramInput): string | undefined =>
         ? `${program.engine} loaded the universal container and selected this slice itself`
         : program.reason;
 
+export const machoProgramKeepsDeclaredAddresses = (
+  target: BinaryTarget,
+  program: MachoProgramInput,
+): boolean =>
+  machoTargetSliceOffset(target) !== undefined &&
+  unestablishedMapping(program) === undefined;
 const unestablishedSlice = (program: MachoProgramInput): string =>
   program.kind === "qorvex-universal-container"
     ? `${program.engine} loaded the universal container and selected a slice itself, and QORVEX has not established which slice its program holds`
