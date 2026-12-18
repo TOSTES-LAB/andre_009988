@@ -12,7 +12,25 @@ Little-endian GGUF v2/v3 and big-endian v3 are supported. Big-endian v2 is
 refused as "Big-endian GGUF requires version 3". Other versions are refused
 with the four version bytes and both UINT32 interpretations, byte order
 unknown, rather than inferring big-endian from an unrecognized little-endian
-value.
+value. A file that begins with the `GGUF` magic but ends before the fixed
+24-byte header (magic, version, tensor count and metadata count) fails with
+`failure_kind: "truncated"`, `details.format: "model"`, `details.offset: 0`,
+`details.field: "header"`, `details.available_bytes`, and
+`details.required_bytes: 24`. An unsupported version in a file of at least 8
+bytes is still reported as `unsupported`.
+
+Once the opening JSON brace identifies a safetensors header, a declared header
+extent past the end of the file fails with `failure_kind: "truncated"`, `details.format: "model"`,
+`details.offset: 0`, `details.field: "header"`, `details.available_bytes`
+(the file size) and `details.required_bytes` (the eight-byte length prefix plus
+the declared header length). A declared JSON header that fits the file while a
+tensor's declared `data_offsets` end extends past it fails the same way with
+`details.offset` at the start of the tensor data section, `details.field` as
+`tensors.<name>.data_offsets`, `details.available_bytes` from that section start
+to the file end and `details.required_bytes` as the declared end offset. A
+declared length or offset that exceeds exact host offset precision, or bytes
+without the opening brace after the length prefix, remain `malformed` or
+`unrecognized` as appropriate.
 
 ```bash
 qorvex inspect-model-artifact /absolute/path/model.gguf --json

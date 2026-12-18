@@ -1,4 +1,3 @@
-/* Freestanding, source-owned static-analysis fixture. Never executed by QORVEX. */
 volatile unsigned int qorvex_ppc_global = 7;
 const char qorvex_ppc_marker[] = "qorvex-ppc-source-owned-fixture";
 struct ReaPpcBits { unsigned int first : 3; unsigned int second : 5; };

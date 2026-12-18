@@ -1,11 +1,3 @@
-/* Soft-float o32 storage fixture; linked with mips.c, never executed by QORVEX.
- * Without an FPU, float/double values travel in integer registers and stack
- * slots: pick uses $a0/$a1/$a2 and returns in $v0, wide uses the $a0:$a1 pair,
- * and mixed aligns d to $a2:$a3 so f and e spill to the stack at 16 and 24.
- * structured returns through a hidden $a0 pointer, moving scale to $a1. The
- * typed function pointer makes the caller's indirect call use a prototype that
- * belongs to no function. No arithmetic, so no compiler-rt helpers are needed.
- */
 volatile unsigned int qorvex_mips_soft_sink;
 
 __attribute__((noinline)) float qorvex_mips_soft_pick(float a, float b, int sel)
@@ -38,7 +30,6 @@ __attribute__((noinline)) struct qorvex_mips_soft_pair qorvex_mips_soft_struct(f
     return pair;
 }
 
-/* Volatile so the indirect call through this typed pointer is not folded. */
 float (*volatile qorvex_mips_soft_callback)(float, float, int) = qorvex_mips_soft_pick;
 
 __attribute__((noinline)) unsigned int qorvex_mips_soft_caller(int sel)

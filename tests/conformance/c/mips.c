@@ -1,4 +1,3 @@
-/* Freestanding, source-owned static-analysis fixture. Never executed by QORVEX. */
 volatile unsigned int qorvex_mips_global = 7;
 const char qorvex_mips_marker[] = "qorvex-mips-source-owned-fixture";
 

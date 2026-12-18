@@ -1,4 +1,3 @@
-// Keep secondary imported entry labels and a non-entry control in one function.
 #if defined(__APPLE__)
 #define QORVEX_SYMBOL(name) "_" name
 #else
@@ -10,8 +9,6 @@ __attribute__((used)) volatile int qorvex_xrefs_unreferenced = 41;
 
 __attribute__((noinline, used)) int qorvex_alias_target(void) {
   int value = qorvex_xrefs_data;
-  // Preserve normal function-start metadata. Imported symbols at instruction
-  // boundaries can become procedure entries, so keep this label inside a NOP.
 #if defined(__aarch64__)
   __asm__ volatile(".globl " QORVEX_SYMBOL("qorvex_interior") "\n"
                    ".byte 0x1f\n"
@@ -30,7 +27,6 @@ __attribute__((noinline, used)) int qorvex_alias_target(void) {
 
 __asm__(".globl " QORVEX_SYMBOL("qorvex_entry_alias") "\n"
         ".set " QORVEX_SYMBOL("qorvex_entry_alias") ", " QORVEX_SYMBOL("qorvex_alias_target") "\n"
-        // A bare hexadecimal identifier must still resolve as an entry label.
         ".globl dead\n.set dead, " QORVEX_SYMBOL("qorvex_alias_target") "\n");
 
 int main(void) { return qorvex_alias_target(); }

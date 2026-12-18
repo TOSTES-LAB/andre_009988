@@ -62,18 +62,13 @@ void qorvex_unwind(void *p) { _Unwind_Resume(p); }
 void qorvex_local_stop(void) { __builtin_trap(); }
 int qorvex_local_return(void) { return 1658; }
 
-/* Computed calls to a local no-return function; never executed. Inline
- * assembly fixes the target in the instruction stream, as a RISC-V auipc+jalr
- * pair does, so only the probe's injected state tells these callers apart. */
 #define QORVEX_TEXT(value) #value
 #define QORVEX_STRING(value) QORVEX_TEXT(value)
 #define QORVEX_SYMBOL(name) QORVEX_STRING(__USER_LABEL_PREFIX__) #name
-/* QORVEX_ADDRESS loads a symbol's address from constants in the instruction stream. */
 #if defined(__x86_64__)
 #define QORVEX_ADDRESS(reg, name) "leaq " QORVEX_SYMBOL(name) "(%%rip), %%" reg "\n\t"
 #define QORVEX_CALL "call *%%rax"
 #define QORVEX_CLOBBERS "rax", "rcx", "memory"
-/* cmove's p-code is a CBRANCH over the COPY, so the call may use either address. */
 #define QORVEX_SELECT "testl %k0, %k0\n\t" QORVEX_ADDRESS("rax", qorvex_computed_return) \
     QORVEX_ADDRESS("rcx", qorvex_computed_stop) "cmoveq %%rcx, %%rax\n\t"
 #elif defined(__aarch64__)
@@ -112,14 +107,12 @@ void qorvex_constant_call_overridden(void) {
     QORVEX_CONSTANT_CALL(qorvex_computed_stop);
     qorvex_after_call++;
 }
-/* A writable slot: its initial value is only one of the targets it can hold. */
 static void (*qorvex_stop_hook)(void) = qorvex_computed_stop;
 void qorvex_set_stop_hook(void (*hook)(void)) { qorvex_stop_hook = hook; }
 void qorvex_hook_call(void) {
     qorvex_stop_hook();
     qorvex_after_call++;
 }
-/* Only a zero code selects the no-return address. */
 void qorvex_conditional_call(int code) {
     QORVEX_CONDITIONAL_CALL(code);
     qorvex_after_call++;

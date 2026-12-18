@@ -5,10 +5,8 @@ volatile int qorvex_c_global = 7;
 #define QORVEX_LONG_CHUNK "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 #define QORVEX_LONG_256 QORVEX_LONG_CHUNK QORVEX_LONG_CHUNK QORVEX_LONG_CHUNK QORVEX_LONG_CHUNK
 #define QORVEX_LONG_1024 QORVEX_LONG_256 QORVEX_LONG_256 QORVEX_LONG_256 QORVEX_LONG_256
-/* Keep the full-size literal even when a loader does not type it as a string. */
 __attribute__((used)) const char qorvex_long_literal[] =
     "QORVEX_LONG_LITERAL_" QORVEX_LONG_1024 QORVEX_LONG_1024 QORVEX_LONG_1024 QORVEX_LONG_1024 "needle";
-/* Verified Hopper loaders recognize this extent and split it into native objects. */
 __attribute__((used)) const char qorvex_fragmented_literal[] =
     "QORVEX_FRAGMENTED_LITERAL_" QORVEX_LONG_256 QORVEX_LONG_256 "fragment_tail";
 __attribute__((used)) const char qorvex_utf8_literal[] = "QORVEX_UTF8_é_😀";
@@ -36,7 +34,6 @@ __attribute__((noinline, used)) int qorvex_branch(int value) {
 
 __attribute__((noinline, used)) int qorvex_entry(void) {
   puts("QORVEX_C_ENTRY");
-  /* Give the native locals oracle explicit stack storage. */
   volatile int input = 5;
   return qorvex_branch(input);
 }

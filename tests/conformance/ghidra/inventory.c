@@ -4,7 +4,6 @@
 volatile int qorvex_ghidra_inventory_global = 7;
 
 #if defined(__x86_64__) && defined(__ELF__)
-// Static decoder controls: these functions are retained but never executed.
 __attribute__((naked, noinline, used)) void qorvex_ghidra_flow_return(void) {
   __asm__("ret");
 }
@@ -19,7 +18,6 @@ __attribute__((naked, noinline, used)) void qorvex_ghidra_flow_trap(void) {
 }
 #endif
 
-// This literal reproduces stack exhaustion in Java's recursive regex matcher.
 #define QORVEX_REPEAT_4(value) value value value value
 #define QORVEX_REPEAT_16(value) QORVEX_REPEAT_4(QORVEX_REPEAT_4(value))
 #define QORVEX_REGEX_RUN QORVEX_REPEAT_16(QORVEX_REPEAT_16(QORVEX_REPEAT_16("a")))
@@ -50,8 +48,6 @@ __attribute__((noinline, used)) int qorvex_ghidra_inventory_leaf(int value) {
   return value + qorvex_ghidra_inventory_global;
 }
 
-// Ghidra's no-return analysis recognizes abort; this function provides a real
-// terminal-call boundary while retaining a returning path.
 __attribute__((noinline, used)) int qorvex_ghidra_inventory_terminal_call(
     int should_abort) {
   if (should_abort) abort();
@@ -59,7 +55,6 @@ __attribute__((noinline, used)) int qorvex_ghidra_inventory_terminal_call(
   return should_abort;
 }
 
-// A reference into the function body can land inside an instruction.
 __attribute__((used)) const unsigned char *volatile qorvex_ghidra_interior_pointer =
     (const unsigned char *)(void *)qorvex_ghidra_inventory_leaf + 1;
 

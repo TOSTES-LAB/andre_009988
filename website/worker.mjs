@@ -1,26 +1,79 @@
+function mediaType(response) {
+  return response.headers
+    .get("Content-Type")
+    ?.split(";", 1)[0]
+    .trim()
+    .toLowerCase();
+}
+
+function splitOutsideQuotes(value, separator) {
+  const parts = [];
+  let start = 0;
+  let quoted = false;
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index];
+    if (quoted && char === "\\") {
+      index += 1;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (char === separator && !quoted) {
+      parts.push(value.slice(start, index));
+      start = index + 1;
+    }
+  }
+  parts.push(value.slice(start));
+  return parts;
+}
+
 function prefersMarkdown(accept) {
-  const ranges = (accept ?? "")
-    .toLowerCase()
-    .split(",")
-    .map((range) => {
-      const [type, ...parameters] = range.trim().split(";");
-      const quality = parameters
-        .map((value) => value.trim())
-        .find((value) => value.startsWith("q="));
-      const q = quality === undefined ? 1 : Number(quality.slice(2));
+  const ranges = splitOutsideQuotes((accept ?? "").toLowerCase(), ",").map(
+    (range) => {
+      const [type, ...parameters] = splitOutsideQuotes(range.trim(), ";");
+      let quality;
+      let charset;
+      for (const parameter of parameters) {
+        const separator = parameter.indexOf("=");
+        if (separator < 0) continue;
+        const name = parameter.slice(0, separator).trim();
+        const value = parameter.slice(separator + 1).trim();
+        if (name === "q" && quality === undefined) {
+          quality = Number(value);
+        } else if (name === "charset") {
+          charset =
+            value.startsWith('"') && value.endsWith('"')
+              ? value.slice(1, -1).replace(/\\(.)/gu, "$1")
+              : value;
+        }
+      }
+      const q = quality === undefined ? 1 : quality;
       return {
         type: type.trim(),
+        charset,
         q: q >= 0 && q <= 1 ? q : 0,
       };
-    });
-  const quality = (types) => {
+    },
+  );
+  const quality = (types, markdown) => {
     for (const match of types) {
-      const matches = ranges.filter((range) => range.type === match);
-      if (matches.length) return Math.max(...matches.map((range) => range.q));
+      const matches = ranges.filter(
+        (range) =>
+          range.type === match &&
+          (!markdown ||
+            range.charset === undefined ||
+            range.charset === "utf-8"),
+      );
+      if (matches.length) {
+        const specific = markdown
+          ? matches.filter((range) => range.charset !== undefined)
+          : [];
+        return Math.max(
+          ...(specific.length ? specific : matches).map((range) => range.q),
+        );
+      }
     }
     return 0;
   };
-  const markdown = quality(["text/markdown"]);
+  const markdown = quality(["text/markdown", "text/*", "*/*"], true);
   return markdown > 0 && markdown > quality(["text/html", "text/*", "*/*"]);
 }
 
@@ -69,9 +122,10 @@ export default {
     }
     const original = await env.ASSETS.fetch(probe);
     const url = new URL(request.url);
+    const originalType = mediaType(original);
     const isHtml =
-      original.headers.get("Content-Type")?.startsWith("text/html") ??
-      original.status === 304;
+      originalType === "text/html" ||
+      (originalType === undefined && original.status === 304);
     if (
       ![200, 206, 304].includes(original.status) ||
       !isHtml ||
@@ -87,7 +141,11 @@ export default {
         ? new Request(markdown, request)
         : new Request(markdown, { method: "HEAD" }),
     );
-    if (!candidate.ok && ![304, 412, 416].includes(candidate.status)) {
+    const sidecarType = mediaType(candidate);
+    if (
+      (candidate.ok && sidecarType === "text/html") ||
+      (!candidate.ok && ![304, 412, 416].includes(candidate.status))
+    ) {
       await candidate.body?.cancel();
       return htmlFallback(original, request, probeChanged, env);
     }

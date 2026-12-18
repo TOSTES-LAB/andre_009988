@@ -1,8 +1,6 @@
-/* Freestanding, source-owned static-analysis fixture. Never executed by QORVEX. */
 volatile unsigned int qorvex_arm_global = 7;
 const char qorvex_arm_marker[] = "qorvex-arm-source-owned-fixture";
 
-/* Thumb-2 probe defined in arm-probe.S; calls interwork across set state. */
 extern unsigned int qorvex_arm_probe_thumb(void);
 
 __attribute__((noinline)) unsigned int qorvex_arm_leaf(unsigned int value)

@@ -1,4 +1,3 @@
-/* Source-owned freestanding analysis fixture. Never execute this target. */
 volatile unsigned int qorvex_riscv_global = 7;
 extern unsigned int qorvex_riscv_probe(unsigned int value);
 
