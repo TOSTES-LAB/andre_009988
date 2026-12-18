@@ -851,7 +851,7 @@ it("uses the planned Apple rows and keeps full verification steps independent", 
   expect(
     condition("Run native Apple, iNES, and process boundary regressions"),
   ).toBe("matrix.suite == 'tests'");
-  expect(condition("Run every macOS-gated test")).toBe(
+  expect(condition("Run macOS artifact tests with the packaged helper")).toBe(
     "matrix.suite == 'tests'",
   );
 });
@@ -1456,6 +1456,12 @@ it("runs a selected PR subset in planner-owned groups and still gates it", async
       },
     );
   const broad = { ...ran, "test-source": "success", "test-shard": "skipped" };
+  await expect(
+    gate(
+      { ...applePlan, test_mode: "full" },
+      { ...broad, build: portableBuild, "test-shard-broad": "success" },
+    ),
+  ).resolves.toMatchObject({ stderr: "" });
   await expect(
     gate({ test_mode: "full" }, { ...broad, "test-shard-broad": "success" }),
   ).resolves.toMatchObject({ stderr: "" });

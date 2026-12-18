@@ -65,10 +65,17 @@ Treat these as separate outcomes:
   remove them. Kuna project exports, for example, can remain in a per-user cache after
   the provider closes.
 
-For an intentional removal of QORVEX across clients, see
-[uninstalling QORVEX](installation.md#diagnose-update-and-remove). That broader operation is separate from
-ending a temporary session: it can remove other QORVEX registrations and owned skill files,
-and its data-purge option affects pre-existing caches and state.
+Plain `qorvex uninstall` targets QORVEX-owned user registrations and managed skills,
+even when run from the project root. It leaves the project's `.mcp.json` in
+place. Adding `--purge-data` also removes QORVEX caches and state.
+
+If you want to remove **all** QORVEX-owned registrations from supported project
+files in that directory, use `qorvex uninstall --project DIR --json` with the
+project root in place of `DIR`. Check each reported `configuration_path`.
+Several clients can share `.mcp.json`, so the result can list `copilot_cli`
+even for the Claude Code example above. If other registrations need to stay,
+remove only the entry you added as described above. See
+[uninstalling QORVEX](installation.md#diagnose-update-and-remove) for removal scopes.
 
 ## Limits worth knowing before you start
 

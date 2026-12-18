@@ -1,4 +1,4 @@
-import { tokenize } from "./source-tokens.mjs";
+import { callOpenAfterTypeArguments, tokenize } from "./source-tokens.mjs";
 import { completeEvidenceClient } from "../lib/complete-evidence.mjs";
 
 // Skips files that never name Client. Comments between `new`, `Client` and
@@ -80,14 +80,14 @@ export const countDefaultValidationClients = (content) => {
   let count = 0;
   for (let index = 0; index + 2 < tokens.length; index += 1) {
     if (
-      tokens[index].kind === "id" &&
-      tokens[index].text === "new" &&
-      tokens[index + 1].kind === "id" &&
-      tokens[index + 1].text === "Client" &&
-      tokens[index + 2].kind === "punct" &&
-      tokens[index + 2].text === "(" &&
-      !callNamesValidator(content, tokens, index + 2)
+      tokens[index].kind !== "id" ||
+      tokens[index].text !== "new" ||
+      tokens[index + 1].kind !== "id" ||
+      tokens[index + 1].text !== "Client"
     )
+      continue;
+    const open = callOpenAfterTypeArguments(tokens, index + 2);
+    if (open !== undefined && !callNamesValidator(content, tokens, open))
       count += 1;
   }
   return count;

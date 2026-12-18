@@ -139,11 +139,11 @@ make coverage partial. An incomplete final chunk is also reported and skipped.
 
 ## Structure and bounds
 
-The file must start with the `ElfFile` signature and the 128-byte block header
-must be at least as large as itself; anything else is reported as
-`not-an-evtx-file` or `invalid-header` rather than being scanned as records. A
-chunk that does not start with `ElfChnk` is skipped with `invalid-chunk`, and
-its neighbours are still read.
+A file without the `ElfFile` signature is reported as `not-an-evtx-file`. If
+the signature is present and the file ends before the 128-byte header, the
+diagnostic is `truncated-header`. A complete header with an invalid block size
+is reported as `invalid-header`. A chunk that does not start with `ElfChnk` is
+skipped with `invalid-chunk`, and its neighbours are still read.
 
 `max_file_bytes` (64 MiB) bounds the read. A file over that limit is refused
 with a resource error before parsing starts, so it yields no inventory at all.
@@ -159,10 +159,12 @@ it fits the
 which defaults to 32,768 compact JSON bytes. An over-budget summary includes
 the artifact identity, file version, page counts and source coverage. The CLI
 normally keeps the complete parent in the Evidence cache. Its `delivery`
-reports the byte count, budget and recovery options. MCP returns an
+reports the byte count, budget and recovery options. MCP can return an
 over-budget summary when the session retains Evidence and offers
 `inspect_analysis_view` for paging. Other sessions get the complete inventory
-subject to the MCP transport limit.
+subject to the MCP transport limit. The linked budget reference explains
+paging and rerun options when the summary is withheld or the CLI saves no
+copy.
 
 `detail: "complete"` requests the full inventory inline even when it exceeds
 the agent result budget. The MCP transport limit still applies.

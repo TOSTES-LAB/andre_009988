@@ -1,12 +1,13 @@
 """Read references from authored website formats before resolving their targets."""
 
-from html.parser import HTMLParser
 import re
 from urllib.parse import unquote, urlsplit
 
 import html5lib
 from markdown_it import MarkdownIt
 import yaml
+
+from website import HeadTitleParser
 
 
 class ReferenceMarkdown(MarkdownIt):
@@ -19,6 +20,7 @@ _FRONT_MATTER = re.compile(
     r"\A\ufeff?---[ \t]*\r?\n(.*?)^---[ \t]*(?:\r?\n|\Z)",
     re.MULTILINE | re.DOTALL,
 )
+URL_EDGE_SPACE = "".join(map(chr, range(0x21)))
 
 
 def parse_markdown(source):
@@ -39,33 +41,80 @@ def reference_attributes(tag):
     return ("href", "src", "poster") if tag == "video" else ("href", "src")
 
 
+def srcset_references(tag, value):
+    if tag not in ("img", "source") or not value:
+        return
+    space = " \t\n\f\r"
+    position = 0
+    while position < len(value):
+        while position < len(value) and (value[position] in space or value[position] == ","):
+            position += 1
+        if position >= len(value):
+            return
+        start = position
+        while position < len(value) and value[position] not in space:
+            position += 1
+        reference = value[start:position]
+        if reference.endswith(","):
+            reference = reference.rstrip(",")
+        else:
+            in_parens = False
+            while position < len(value):
+                character = value[position]
+                if character == "," and not in_parens:
+                    break
+                if character in "()":
+                    in_parens = character == "("
+                position += 1
+        if reference:
+            yield reference
+
+
+class _ReferenceParser(HeadTitleParser):
+    def __init__(self):
+        super().__init__()
+        self.references = []
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if not self.template_depth:
+            self.references.extend(
+                value for key, value in attrs if key in reference_attributes(tag) and value
+            )
+            self.references.extend(
+                reference for key, value in attrs if key == "srcset"
+                for reference in srcset_references(tag, value)
+            )
+
+
 def html_references(source):
-    references = []
-
-    class Links(HTMLParser):
-        def handle_starttag(self, tag, attrs):
-            references.extend(value for key, value in attrs if key in reference_attributes(tag) and value)
-
-    parser = Links()
+    parser = _ReferenceParser()
     parser.feed(source)
     parser.close()
-    return references
+    return parser.references
 
 
 def markdown_references(source):
-    """Yield link and image destinations as Markdown would interpret them."""
+    """Yield active link and image destinations in authored order."""
+    html = _ReferenceParser()
+
     def destinations(tokens):
         for token in tokens:
-            if token.type == "link_open":
-                yield token.attrGet("href")
-            elif token.type == "image":
-                yield token.attrGet("src")
-            elif token.type in ("html_block", "html_inline"):
-                yield from html_references(token.content)
-            if token.children:
+            if token.type in ("html_block", "html_inline"):
+                html.feed(token.content)
+                yield from html.references
+                html.references.clear()
+            elif not html.template_depth:
+                if token.type == "link_open":
+                    yield token.attrGet("href")
+                elif token.type == "image":
+                    yield token.attrGet("src")
+            if token.children and token.type != "image":
                 yield from destinations(token.children)
 
-    return destinations(parse_markdown(source))
+    yield from destinations(parse_markdown(source))
+    html.close()
+    yield from html.references
 
 
 def render_markdown(tokens):
@@ -73,15 +122,21 @@ def render_markdown(tokens):
 
 
 def html_named_anchors(source):
-    document = html5lib.parse(source, scripting=True)
-    return {
-        name for node in document.iter("{http://www.w3.org/1999/xhtml}a")
-        if (name := node.get("name"))
-    }
+    namespace = "{http://www.w3.org/1999/xhtml}"
+    anchors = set()
+    pending = [html5lib.parse(source, scripting=True)]
+    while pending:
+        node = pending.pop()
+        if node.tag == namespace + "template":
+            continue
+        if node.tag == namespace + "a" and (name := node.get("name")):
+            anchors.add(name)
+        pending.extend(node)
+    return anchors
 
 
 def split_reference(value):
-    url = urlsplit(value)
+    url = urlsplit(value.strip(URL_EDGE_SPACE))
     if url.scheme in ("http", "https") or (not url.scheme and url.netloc):
         if not url.hostname:
             raise ValueError("missing hostname")

@@ -3,10 +3,14 @@ import { LABVIEW_RSRC_MAGIC } from "./labview/labviewArtifact.js";
 import type { ArtifactFormatId } from "./artifactGraph.js";
 import { hasAndroidBootImageMagic } from "./androidBootImageFormat.js";
 import { hasAndroidDtboMagic } from "./firmware/androidDtboFormat.js";
-import { hasBinaryPlistSignature } from "./apple/appleArchiveFormat.js";
+import { hasBinaryPlistHeaderPrefix } from "./apple/appleArchiveFormat.js";
 import { hasImage4Prefix } from "./apple/image4.js";
 import { hasApplePefMagic } from "./apple/pef.js";
-import { hasDfuSePrefix, isDfuSeFile } from "./firmware/dfuse.js";
+import {
+  hasDfuSePrefix,
+  isDfuSeFile,
+  isTruncatedDfuSe,
+} from "./firmware/dfuse.js";
 import { ESP8266_REFUSAL, recognizeEspImage } from "./firmware/espImage.js";
 import { hasFitImagesNode } from "./firmware/fitImage.js";
 import {
@@ -36,7 +40,11 @@ import { recognizeAndroidSparseImage } from "./firmware/androidSparseImage.js";
 import { recognizeUbiImage } from "./firmware/ubiImage.js";
 import { hasRomfsMagic } from "./firmware/romfs.js";
 import { claimsExecutableHeader } from "./binaryTarget.js";
-import { hasQualcommMbnHeader } from "./qualcommMbnImage.js";
+import { hasQualcommMbnFilename } from "./artifactNameSelection.js";
+import {
+  hasQualcommMbnHeader,
+  inspectQualcommMbnImage,
+} from "./qualcommMbnImage.js";
 import { hasUImageMagic } from "./uimageFormat.js";
 import { amigaHunkPrefixDecision } from "./amigaHunk.js";
 import { hasBfltMagic } from "./bfltExecutable.js";
@@ -215,7 +223,10 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
   when("glb", hasGlbHeader),
   when("ktx", hasKtx1Identifier),
   when("ktx2", hasKtx2Identifier),
-  when("ogg-opus", hasOggOpusHeader),
+  ({ prefix, fileSize }) =>
+    hasOggOpusHeader(prefix, fileSize)
+      ? { state: "recognized", format: "ogg-opus" }
+      : undefined,
   when("riff-xma2", hasRiffXma2Header),
   when("bink2", hasBink2Header),
   when("vulkan-pipeline-cache", hasVulkanPipelineCacheHeader),
@@ -253,6 +264,8 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
   },
   when("bflt", hasBfltMagic),
   ({ prefix, suffix, fileSize }) => {
+    if (isTruncatedDfuSe(prefix, fileSize))
+      return { state: "recognized", format: "dfuse" };
     if (!hasDfuSePrefix(prefix)) return undefined;
     if (suffix === undefined) return { state: "needs-input", format: "dfuse" };
     return isDfuSeFile(prefix, suffix, fileSize)
@@ -341,7 +354,7 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     return { state: "recognized", format: "devicetree" };
   },
   when("labview-rsrc", hasLabviewRsrcHeader),
-  when("plist", hasBinaryPlistSignature),
+  when("plist", hasBinaryPlistHeaderPrefix),
   ({ prefix, fileSize }) =>
     megaDriveLayout(prefix, fileSize) === "plain"
       ? { state: "recognized", format: "mega-drive-rom" }
@@ -363,6 +376,15 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
 export type RecognizedArtifactFormat = NonNullable<
   ReturnType<(typeof ARTIFACT_FORMAT_RECOGNIZERS)[number]>
 >["format"];
+
+export const isTruncatedQualcommMbnSelection = (
+  selectedPath: string,
+  prefix: Buffer,
+  fileSize: number,
+): boolean =>
+  hasQualcommMbnFilename(selectedPath) &&
+  inspectQualcommMbnImage(prefix, fileSize).kind === "truncated" &&
+  !claimsExecutableHeader(prefix, fileSize);
 
 export const recognizeArtifactFormat = (
   input: ArtifactRecognitionInput,

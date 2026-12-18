@@ -15,9 +15,9 @@ from zlib import error as DeflateError
 import yaml
 
 from website_references import html_named_anchors, render_markdown
-from website import HeadTitleParser, NOTES_FIXTURES, SITE_ORIGIN, authored_markdown, head_meta_keys, link_relations, page_url, ranked_contributors, social_image_path, sync_pages
+from website import PageMetadata, NOTES_FIXTURES, SITE_ORIGIN, authored_markdown, link_relations, page_url, ranked_contributors, social_image_path, sync_pages
 from website_i18n import is_language_code
-from website_references import markdown_references, parse_markdown, reference_attributes, split_reference
+from website_references import markdown_references, parse_markdown, reference_attributes, split_reference, srcset_references
 
 LEGACY_ORIGIN = "TOSTES-LAB.github.io"
 PNG_END_CHUNK = b"\x00\x00\x00\x00IEND\xae\x42\x60\x82"
@@ -49,7 +49,7 @@ def markdown_ids(source):
             for child in token.children or ():
                 if child.type == "html_inline":
                     parser.feed(child.content)
-        if token.type != "heading_open":
+        if token.type != "heading_open" or parser.template_depth:
             continue
         text = "".join(heading_text(tokens[index + 1].children or ())).lower()
         slug = "".join(c for c in text if c in "-_ " or unicodedata.category(c)[0] in "LMN").replace(" ", "-")
@@ -61,6 +61,12 @@ def markdown_ids(source):
     parser.close()
     named_anchors = html_named_anchors(render_markdown(tokens)) if parser.has_named_anchors else ()
     return parser.ids.union(named_anchors, next_suffix)
+
+
+def browser_fragment_id(fragment):
+    """Return an element ID browser navigation can target, excluding top and text directives."""
+    identifier = unquote(fragment.partition(":~:")[0])
+    return identifier if identifier and identifier.lower() != "top" else None
 
 
 def read_utf8(path, label, errors):
@@ -91,6 +97,8 @@ def check_repository_links(root):
     root = root.resolve()
     errors = []
 
+    resolve_target = cache(Path.resolve)
+
     @cache
     def markdown_source(path):
         return read_utf8(path, path.relative_to(root).as_posix(), errors)
@@ -119,31 +127,34 @@ def check_repository_links(root):
                 match = re.fullmatch(r"/TOSTES-LAB/andre_009988/(?:refs/heads/)?main(?:/(.*))?", url.path)
                 if match:
                     file_path = match[1] or ""
-                    target = (root / unquote(file_path)).resolve()
+                    target = resolve_target(root / unquote(file_path))
                     if not file_path or file_path.endswith("/") or not target.is_relative_to(root) or not target.is_file():
                         errors.append(f"{label}: missing repository file: {reference}")
                 continue
             if url.hostname == "github.com":
-                match = re.match(r"^/TOSTES-LAB/andre_009988/(?:blob|tree)/main/(.+)$", url.path)
+                match = re.match(r"^/TOSTES-LAB/andre_009988/(?:blob|tree)/(?:refs/heads/)?main/(.+)$", url.path)
                 if not match:
                     continue
-                target = (root / unquote(match[1])).resolve()
+                target = resolve_target(root / unquote(match[1]))
             elif url.scheme or url.netloc or path.suffix == ".html":
                 continue
             elif url.path.startswith("/"):
-                target = (root / unquote(url.path.lstrip("/"))).resolve()
+                target = resolve_target(root / unquote(url.path.lstrip("/")))
             else:
-                target = (path.parent / unquote(url.path)).resolve() if url.path else path
+                target = resolve_target(path.parent / unquote(url.path)) if url.path else path
             if not target.is_relative_to(root) or not target.exists():
                 errors.append(f"{label}: missing repository target: {reference}")
             elif target.suffix.lower() == ".md" and url.fragment and target.is_file():
+                identifier = browser_fragment_id(url.fragment)
+                if identifier is None:
+                    continue
                 ids = ids_for(target)
-                if ids is not None and unquote(url.fragment) not in ids:
+                if ids is not None and identifier not in ids:
                     errors.append(f"{label}: missing Markdown fragment: {reference}")
     return errors
 
 
-class HtmlReferences(HeadTitleParser):
+class HtmlReferences(PageMetadata):
     """Collect document IDs and references without fetching external URLs."""
 
     def __init__(self):
@@ -153,8 +164,6 @@ class HtmlReferences(HeadTitleParser):
         self.named_anchors = ()
         self.references = []
         self.duplicate_ids = []
-        self.meta = {}
-        self.properties = {}
         self.canonicals = []
         self.lang = None
         self.direction = None
@@ -163,9 +172,13 @@ class HtmlReferences(HeadTitleParser):
         self.h1_count = 0
         self.text = []
         self.copy_targets = []
-        self.empty_sources = []
+        self.empty_asset_attributes = []
 
     def handle_starttag(self, tag, attrs):
+        inside_template = self.template_depth > 0
+        super().handle_starttag(tag, attrs)
+        if inside_template:
+            return
         attributes = dict(attrs)
         if tag == "html":
             self.lang = attributes.get("lang")
@@ -176,26 +189,10 @@ class HtmlReferences(HeadTitleParser):
         uses_src = tag in {"img", "script", "video", "audio", "source", "track", "embed", "iframe", "frame"} or (
             tag == "input" and (attributes.get("type") or "").lower() == "image"
         )
-        if uses_src and "src" in attributes and not (attributes["src"] or "").strip(" \t\n\r\f"):
-            self.empty_sources.append(tag)
-            del attributes["src"]
-        super().handle_starttag(tag, attrs)
-        if self.in_head:
-            relations = link_relations(attributes) if tag == "link" else []
-            if "alternate" in relations and attributes.get("hreflang"):
-                language = attributes["hreflang"]
-                if language in self.alternates:
-                    self.duplicate_ids.append("hreflang:" + language)
-                self.alternates[language] = attributes.get("href") or ""
-            if "canonical" in relations:
-                self.canonicals.append(attributes.get("href") or "")
-            if tag == "meta":
-                name, property_key = head_meta_keys(attributes)
-                for key, collection in ((name, self.meta), (property_key, self.properties)):
-                    if key:
-                        collection.setdefault(key, []).append(
-                            attributes.get("content") or ""
-                        )
+        for attribute, applies in (("src", uses_src), ("poster", tag == "video")):
+            if applies and attribute in attributes and not (attributes[attribute] or "").strip(" \t\n\r\f"):
+                self.empty_asset_attributes.append((tag, attribute))
+                del attributes[attribute]
         if tag == "a" and attributes.get("name"):
             self.has_named_anchors = True
         identifier = attributes.get("id")
@@ -207,19 +204,27 @@ class HtmlReferences(HeadTitleParser):
             reference = attributes.get(attribute)
             if reference is not None:
                 self.references.append(reference)
+        self.references.extend(srcset_references(tag, attributes.get("srcset")))
         if attributes.get("data-copy"):
             self.copy_targets.append(attributes["data-copy"])
 
-    def handle_data(self, data):
-        self.text.append(data)
-        super().handle_data(data)
+    def handle_head_tag(self, tag, attrs):
+        super().handle_head_tag(tag, attrs)
+        if tag != "link":
+            return
+        attributes = dict(attrs)
+        relations = link_relations(attributes)
+        if "alternate" in relations and attributes.get("hreflang"):
+            language = attributes["hreflang"]
+            if language in self.alternates:
+                self.duplicate_ids.append("hreflang:" + language)
+            self.alternates[language] = attributes.get("href") or ""
+        if "canonical" in relations:
+            self.canonicals.append(attributes.get("href") or "")
 
-    def noindex(self):
-        """Recognize directives that exclude this page from Google's index."""
-        directives = ",".join(
-            self.meta.get("robots", []) + self.meta.get("googlebot", [])
-        ).lower()
-        return bool(set(re.split(r"[\s,]+", directives)) & {"noindex", "none"})
+    def handle_page_text(self, data):
+        if self.cdata_elem not in ("script", "style"):
+            self.text.append(data)
 
 
 def check_search_metadata(site, pages, unreadable=()):
@@ -238,7 +243,7 @@ def check_search_metadata(site, pages, unreadable=()):
         first = path.relative_to(site).parts[0]
         expected_language = first if is_language_code(first) else "en"
         if page.translation_fallback:
-            if page.lang != "en" or not page.noindex():
+            if page.lang != "en" or not page.noindex:
                 errors.append(f"{label}: English translation fallback needs lang=en and noindex")
         elif page.lang != expected_language:
             errors.append(f"{label}: needs lang={expected_language} and exactly one h1")
@@ -246,11 +251,11 @@ def check_search_metadata(site, pages, unreadable=()):
             errors.append(f"{label}: needs exactly one h1")
         if expected_language in ("ar", "fa") and not page.translation_fallback and page.direction != "rtl":
             errors.append(f"{label}: needs dir=rtl")
-        if label in NOTES_FIXTURES and not page.noindex():
+        if label in NOTES_FIXTURES and not page.noindex:
             errors.append(
                 f"{label}: example application must have a head noindex directive"
             )
-        if page.noindex():
+        if page.noindex:
             continue
         url = page_url(site, path)
         indexable.add(url)
@@ -321,7 +326,7 @@ def check_search_metadata(site, pages, unreadable=()):
                 if target_path in unreadable:
                     continue
                 other = pages.get(target_path)
-                if other is None or other.noindex() or other.alternates != page.alternates:
+                if other is None or other.noindex or other.alternates != page.alternates:
                     errors.append(f"{label}: nonreciprocal or nonindexable hreflang: {target}")
                 elif language != "x-default" and other.lang != language:
                     errors.append(f"{label}: hreflang={language} points to lang={other.lang}")
@@ -425,8 +430,8 @@ def check_site(site):
         resolve_relative = cache(Path.resolve)
         for identifier in page.duplicate_ids:
             errors.append(f"{label}: duplicate ID {identifier!r}")
-        for tag in page.empty_sources:
-            errors.append(f"{label}: empty src on <{tag}>")
+        for tag, attribute in page.empty_asset_attributes:
+            errors.append(f"{label}: empty {attribute} on <{tag}>")
         for identifier in page.copy_targets:
             if identifier not in page.ids:
                 errors.append(f"{label}: missing copy target: {identifier}")
@@ -456,10 +461,9 @@ def check_site(site):
             if not target.is_file():
                 errors.append(f"{label}: missing local target: {reference}")
             elif target in pages:
-                anchor = url.fragment.partition(":~:")[0]
-                identifier = unquote(anchor)
+                identifier = browser_fragment_id(url.fragment)
                 if (
-                    identifier and identifier.lower() != "top"
+                    identifier is not None
                     and identifier not in pages[target].ids
                     and identifier not in pages[target].named_anchors
                 ):

@@ -8,6 +8,7 @@ import unittest
 from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
+from markdown_it import MarkdownIt
 
 from website_agents import prepare_discovery, prepare_markdown
 
@@ -129,6 +130,27 @@ class AgentPublishingChecks(unittest.TestCase):
                 self.assertNotIn(excluded, first)
             self.assertIn("Variant", page.with_suffix(".md").read_text())
 
+    def test_markdown_tables_keep_pipes_inside_evidence_cells(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/example/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<html><head></head><body><main>'
+                            '<section class="article-section" id="check"><h2>Check</h2>'
+                            '<table><tr><th>Command</th><th>Result</th></tr>'
+                            '<tr><td><code>ls | sort</code></td><td>Sorted files</td></tr></table>'
+                            '<table><tr><th>Read | write</th></tr><tr><td>Both</td></tr></table>'
+                            '</section></main></body></html>')
+            prepare_markdown(site)
+            soup = BeautifulSoup(page.read_text(), "html.parser")
+            section = json.loads(soup.find(id="section-markdown").string)["check"]
+            parser = MarkdownIt().enable("table")
+            for markdown in (page.with_suffix(".md").read_text(), section):
+                rendered = BeautifulSoup(parser.render(markdown), "html.parser")
+                self.assertEqual([cell.text for cell in rendered.select("th, td")],
+                                 ["Command", "Result", "ls | sort", "Sorted files", "Read | write", "Both"])
+                self.assertEqual(rendered.select_one("td code").text, "ls | sort")
+
     def test_reference_changes_invalidate_digest_and_yaml_scalars_are_parsed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -206,6 +228,37 @@ class AgentPublishingChecks(unittest.TestCase):
             guide, = json.loads((site / "guide-search.json").read_text())
             self.assertEqual(guide["title"], "WebAssembly guide")
             self.assertEqual(guide["sections"], [["Read foo.js before editing", "file"]])
+
+    def test_inert_template_contents_are_excluded_from_published_markdown_and_copy_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text('<html><head></head><body>'
+                            '<template><main><h1>Draft main</h1></main></template>'
+                            '<main><h1>Guide</h1>'
+                            '<section class="article-section" id="live"><h2>Live</h2><p>Visible copy</p>'
+                            '<template><p>Draft template copy</p>'
+                            '<section class="article-section" id="draft"><h2>Draft heading</h2></section>'
+                            '</template></section>'
+                            '<template><h2>Template heading</h2><p>Outside template copy</p></template>'
+                            '</main></body></html>')
+            prepare_markdown(site)
+            markdown = page.with_suffix(".md").read_text()
+            self.assertIn("Visible copy", markdown)
+            output = BeautifulSoup(page.read_text(), "html.parser")
+            sections = json.loads(output.find(id="section-markdown").string)
+            self.assertEqual(set(sections), {"live"})
+            self.assertIn("Visible copy", sections["live"])
+            guide = json.loads((site / "guide-search.json").read_text())[0]
+            self.assertEqual(guide["title"], "Guide")
+            self.assertEqual(guide["sections"], [["Live", "live"]])
+            for inert in ("Draft main", "Draft template copy", "Draft heading", "Outside template copy", "Template heading"):
+                self.assertNotIn(inert, markdown)
+                self.assertNotIn(inert, sections["live"])
+            published_html = page.read_text()
+            self.assertIn("Draft template copy", published_html)
+            self.assertIn("<template><main><h1>Draft main</h1></main></template>", published_html)
 
     def test_copyable_sections_exclude_hidden_variants_and_hidden_ancestors(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -286,6 +339,28 @@ class AgentPublishingChecks(unittest.TestCase):
                     self.assertEqual(list(markdown_references(content)), [url])
                     rendered = BeautifulSoup(parser.render(content), "html.parser")
                     self.assertEqual([(image["src"], image["alt"]) for image in rendered.find_all("img")], [(url, label)])
+
+    def test_link_labels_with_unmatched_brackets_keep_destinations(self):
+        from markdown_it import MarkdownIt
+        from website_references import markdown_references
+
+        parser = MarkdownIt("commonmark")
+        labels = ("Press ]", "Press [", r"Use \] and *", "Trailing \\")
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            links = " ".join(f'<a href="/step-{index}/">{label}</a>' for index, label in enumerate(labels))
+            page.write_text('<html><head></head><body><main><section class="article-section" id="keys">'
+                            f'<h2>Keys</h2>{links}<code>[literal]</code></section></main></body></html>')
+            prepare_markdown(site)
+            payload = BeautifulSoup(page.read_text(), "html.parser").find(id="section-markdown")
+            expected_urls = [f"https://qorvex.tools/step-{index}/" for index in range(len(labels))]
+            for content in (page.with_suffix(".md").read_text(), json.loads(payload.string)["keys"]):
+                self.assertEqual(list(markdown_references(content)), expected_urls)
+                rendered = BeautifulSoup(parser.render(content), "html.parser")
+                self.assertEqual([link.get_text() for link in rendered.find_all("a")], list(labels))
+                self.assertIn('`[literal]`', content)
 
     def test_markdown_destinations_survive_commonmark_parsing(self):
         from website_references import markdown_references

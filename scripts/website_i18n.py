@@ -15,10 +15,12 @@ from urllib.parse import quote, unquote, urlunsplit
 
 import polib
 
+from website import ElementContext, HTML_RAW_TEXT, HTML_TEXT_WITH_ENTITIES
 from website_references import local_reference, reference_attributes
 
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+TEXT_ELEMENTS = frozenset((*HTML_RAW_TEXT, *HTML_TEXT_WITH_ENTITIES))
 INLINE = {"a", "abbr", "b", "bdi", "br", "cite", "code", "em", "i", "kbd", "mark", "s", "small", "span", "strong", "sub", "sup", "time", "u"}
 PROSE = {"a", "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "dt", "dd", "figcaption", "summary", "label", "button", "th", "td", "span", "strong", "small", "cite", "blockquote", "output"}
 PROTECTED = {"code", "kbd", "pre", "script", "style", "svg", "math"}
@@ -135,12 +137,15 @@ def language_markup(root, relative, code="en", available=None, suggestions=None,
 class Node:
     """Keep exact source spans so translating prose cannot reserialize code blocks."""
 
-    def __init__(self, tag, attrs, start, open_end, line):
+    def __init__(self, tag, attrs, start, open_end, line, *, parent=None, namespace="html"):
         self.tag, self.attrs, self.start, self.open_end = tag, dict(attrs), start, open_end
         self.end_start, self.end, self.line = open_end, open_end, line
         self.attribute_spans = None
         self.children = []
-        self.parent = None
+        self.parent = parent
+        self.in_template = (tag == "template" and namespace == "html") or (
+            parent is not None and parent.in_template
+        )
 
 
 class Document(HTMLParser):
@@ -156,6 +161,7 @@ class Document(HTMLParser):
         self.root = Node("document", [], 0, 0, 1)
         self.root.end = self.root.end_start = len(source)
         self.stack, self.nodes = [self.root], []
+        self.elements = ElementContext()
         self.feed(source)
         self.close()
         if len(self.stack) != 1:
@@ -166,9 +172,14 @@ class Document(HTMLParser):
         return self.offsets[line - 1] + column
 
     def handle_starttag(self, tag, attrs):
+        self._start_tag(tag, attrs, self_closing=False)
+
+    def _start_tag(self, tag, attrs, *, self_closing):
+        namespace = self.elements.start(tag, attrs, self_closing)
         start = self.position()
         raw = self.get_starttag_text()
-        node = Node(tag, attrs, start, start + len(raw), self.getpos()[0])
+        node = Node(tag, attrs, start, start + len(raw), self.getpos()[0],
+                    parent=self.stack[-1], namespace=namespace)
         if self.track_attribute_spans and attrs:
             node.attribute_spans = {}
             cursor = tagfind_tolerant.match(raw, 1).end()
@@ -178,26 +189,36 @@ class Document(HTMLParser):
                     raise ValueError(f"Cannot locate {name} on line {node.line}")
                 cursor = match.end()
                 value = match[3]
-                if name in node.attribute_spans or not value:
+                if name in node.attribute_spans:
                     node.attribute_spans[name] = None
+                elif value is None:
+                    offset = start + match.end(1)
+                    node.attribute_spans[name] = (offset, offset, "=")
                 else:
                     node.attribute_spans[name] = (
-                        start + match.start(3), start + match.end(3)
+                        start + match.start(3), start + match.end(3), ""
                     )
-        node.parent = self.stack[-1]
         node.parent.children.append(node)
         self.nodes.append(node)
-        if tag not in VOID:
+        if namespace != "html" or tag not in VOID:
             self.stack.append(node)
+        return namespace
 
     def handle_startendtag(self, tag, attrs):
-        self.handle_starttag(tag, attrs)
-        if tag not in VOID:
-            self.stack.pop()
+        namespace = self._start_tag(tag, attrs, self_closing=True)
+        if namespace == "html":
+            if tag in VOID or tag == "template":
+                return
+            if tag in TEXT_ELEMENTS:
+                self.set_cdata_mode(tag)
+                return
+            self.elements.end(tag)
+        self.stack.pop()
 
     def handle_endtag(self, tag):
         if len(self.stack) < 2 or self.stack[-1].tag != tag:
             raise ValueError(f"Unbalanced HTML at line {self.getpos()[0]}: </{tag}>")
+        self.elements.end(tag)
         node = self.stack.pop()
         node.end_start = self.position()
         node.end = self.source.index(">", node.end_start) + 1
@@ -224,7 +245,9 @@ def translation_disabled(node):
 
 
 def skipped(node, *, protected=PROTECTED):
-    """Respect protected evidence and explicit exclusions throughout a subtree."""
+    """Respect inert templates, protected evidence and explicit exclusions."""
+    if node.in_template:
+        return True
     while node:
         if node.tag in protected or translation_disabled(node):
             return True
@@ -289,7 +312,7 @@ def document_prose_units(document, path):
         return "page:" + path
 
     def visit(node):
-        if skipped(node) or node.tag in {"head", "document"}:
+        if skipped(node) or node.tag in HTML_RAW_TEXT or node.tag in {"head", "document"}:
             if node.tag == "document":
                 for child in node.children:
                     if isinstance(child, Node):
@@ -381,7 +404,7 @@ def document_runtime(root, page, document, units):
     site = root / "website/public"
     scripts = set()
     for node in document.nodes:
-        if node.tag == "script" and node.attrs.get("src"):
+        if node.tag == "script" and not node.in_template and node.attrs.get("src"):
             reference = local_reference(node.attrs["src"])
             if reference is not None:
                 scripts.add((page.parent / unquote(reference.path)).resolve().relative_to(site.resolve()).as_posix())
@@ -541,8 +564,8 @@ def attribute_edit(node, name, value):
     span = node.attribute_spans.get(name) if node.attribute_spans is not None else None
     if span is None:
         raise ValueError(f"Expected one explicit {name} attribute on line {node.line}")
-    start, end = span
-    return (start, end, '"' + escape(value, quote=True) + '"')
+    start, end, prefix = span
+    return (start, end, prefix + '"' + escape(value, quote=True) + '"')
 
 
 def apply_edits(source, edits):
@@ -568,10 +591,11 @@ def render_prose(source, relative, messages):
         if fields(text) != fields(translated):
             raise ValueError(f"{relative}: changed placeholders")
         rendered = restore_inline(translated, slots)
-        try:
-            Document("<div>" + rendered + "</div>")
-        except ValueError as error:
-            raise ValueError(f"{relative}: invalid translated markup in {text[:100]!r}: {error}") from error
+        if slots:
+            try:
+                Document("<div>" + rendered + "</div>")
+            except ValueError as error:
+                raise ValueError(f"{relative}: invalid translated markup in {text[:100]!r}: {error}") from error
         raw = source[start:end]
         leading = re.match(r"\s*", raw)[0]
         trailing = re.search(r"\s*$", raw)[0]
@@ -625,7 +649,7 @@ def replace_language_markup(source, root, relative, code, available, suggestions
     document = LanguageDocument(source)
     pickers = [
         node for node in document.nodes
-        if node.tag == "details" and "language-picker" in re.split(r"[ \t\r\n\f]+", node.attrs.get("class") or "")
+        if not node.in_template and node.tag == "details" and "language-picker" in re.split(r"[ \t\r\n\f]+", node.attrs.get("class") or "")
     ]
     if len(pickers) != 1:
         raise ValueError(f"{relative}: expected one language picker, found {len(pickers)}")
@@ -653,6 +677,8 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
     resolved_site = site.resolve()
     replacements = []
     for node in Document(source, track_attribute_spans=True).nodes:
+        if node.in_template:
+            continue
         if "data-language" in node.attrs:
             continue
         if node.tag == "html":
@@ -676,10 +702,12 @@ def rewrite_edition_tags(root, source_path, source, language, *, metadata=None, 
         for attribute in reference_attributes(node.tag):
             if attribute not in node.attrs:
                 continue
-            reference = node.attrs[attribute]
             if attribute == "href" and node.tag == "link" and "canonical" in link_relations(node.attrs):
                 value = canonical
             else:
+                reference = node.attrs[attribute]
+                if reference is None:
+                    continue
                 value = relative_reference(
                     reference, source_path, output_path, site, available, code, figures, resolved_site=resolved_site,
                 )
@@ -742,6 +770,8 @@ def page_requirements(root, path, template, *, runtime_labels=None, units=None):
     figures = set()
     figure_root = (site / "assets/figures").resolve()
     for node in document.nodes:
+        if node.in_template:
+            continue
         for attribute in reference_attributes(node.tag):
             reference = local_reference(node.attrs.get(attribute) or "")
             if reference is not None:
@@ -766,7 +796,7 @@ def render_fallback(root, path, language, page_languages, messages, suggestions=
     notice = messages.get(("runtime", FALLBACK_NOTICE), FALLBACK_NOTICE)
     translated = ("runtime", FALLBACK_NOTICE) in messages
     notice_lang, notice_dir = (code, language["dir"]) if translated else ("en", "ltr")
-    main = next(node for node in Document(source).nodes if node.tag == "main")
+    main = next(node for node in Document(source).nodes if node.tag == "main" and not node.in_template)
     source = source[:main.open_end] + f'<aside class="container translation-notice" lang="{notice_lang}" dir="{notice_dir}">{escape(notice)}</aside>' + source[main.open_end:]
     return source
 

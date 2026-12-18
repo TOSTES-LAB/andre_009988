@@ -1,6 +1,7 @@
 """Exercise website verification and publication with incomplete authored inputs."""
 
 import importlib.util
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
@@ -19,6 +20,145 @@ def load_script(name):
 
 VERIFY = load_script("verify-website")
 I18N = load_script("website_i18n")
+
+
+class WebsiteTemplateStructureChecks(unittest.TestCase):
+    def test_template_descendants_do_not_supply_live_structure_or_urls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<html lang="en"><head><title>Guide</title><meta name="robots" content="noindex"></head>'
+                '<body><h1>Guide</h1><div id="example"></div>'
+                '<template id="template"><h1>Example</h1><div id="example" data-copy="ghost"></div>'
+                '<template><span id="inert"></span><img src=""></template>'
+                '<a href="missing.html">https://qorvex.tools/inert-text.html</a></template>'
+                '<a href="#example" data-copy="example">Example</a><a href="#template">Template</a>'
+                '<a href="#inert">Inert</a><p>https://qorvex.tools/live-text.html</p></body></html>',
+                encoding="utf-8",
+            )
+            errors = [error for error in VERIFY.check_site(site)[3] if error.startswith("index.html:")]
+        self.assertEqual(errors, [
+            "index.html: missing HTML fragment: #inert",
+            "index.html: missing local target: https://qorvex.tools/live-text.html",
+        ])
+
+    def test_foreign_content_templates_do_not_hide_live_references(self):
+        live_link = '<a href="missing.html">Missing</a>'
+        for content in (
+            '<svg><template>' + live_link + '</template></svg>',
+            '<svg><template/>' + live_link + '</svg>',
+            '<math><template>' + live_link + '</template></math>',
+        ):
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
+                site = Path(directory)
+                (site / "index.html").write_text(
+                    '<html lang="en"><head><title>Guide</title>'
+                    '<meta name="robots" content="noindex"></head>'
+                    '<body><h1>Guide</h1>' + content +
+                    '<template><a href="inert.html">Inert</a></template>'
+                    '<svg><foreignObject><template><a href="also-inert.html">Inert</a>'
+                    '</template></foreignObject></svg></body></html>',
+                    encoding="utf-8",
+                )
+                errors = [
+                    error for error in VERIFY.check_site(site)[3]
+                    if error.startswith("index.html:")
+                ]
+                self.assertEqual(errors, ["index.html: missing local target: missing.html"])
+
+
+class WebsitePageTextChecks(unittest.TestCase):
+    def test_self_closing_script_and_style_in_body_keep_source_out_of_page_text(self):
+        raw_text = (
+            '<script/>const docs = "https://qorvex.tools/api/missing/";</script>'
+            '<style/>.logo{background:url("https://qorvex.tools/assets/missing.png")}</style>'
+        )
+        for content in (
+            raw_text,
+            '<svg><foreignObject>' + raw_text + '</foreignObject></svg>',
+            '<svg><script/><style/></svg>',
+            '<math><script/><style/></math>',
+        ):
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
+                site = Path(directory)
+                (site / "index.html").write_text(
+                    '<html lang="en"><head><title>Guide</title>'
+                    '<meta name="robots" content="noindex"></head>'
+                    '<body><h1>Guide</h1>' + content +
+                    '<p>https://qorvex.tools/visible-missing.html</p></body></html>',
+                    encoding="utf-8",
+                )
+                errors = [
+                    error for error in VERIFY.check_site(site)[3]
+                    if error.startswith("index.html:")
+                ]
+                self.assertEqual(errors, [
+                    "index.html: missing local target: https://qorvex.tools/visible-missing.html",
+                ])
+
+    def test_script_and_style_source_are_not_visible_page_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<html lang="en"><head><title>Guide</title>'
+                '<meta name="robots" content="noindex">'
+                '<style>.logo{background:url("https://qorvex.tools/assets/missing.png")}</style>'
+                '</head><body><h1>Guide</h1>'
+                '<script>const docs = "https://qorvex.tools/api/missing/";</script>'
+                '<script type="application/json">{"url": "https://qorvex.tools/data/missing/"}</script>'
+                '<p>https://qorvex.tools/visible-missing.html</p></body></html>',
+                encoding="utf-8",
+            )
+            errors = [
+                error for error in VERIFY.check_site(site)[3]
+                if error.startswith("index.html:")
+            ]
+        self.assertEqual(errors, [
+            "index.html: missing local target: https://qorvex.tools/visible-missing.html",
+        ])
+
+
+class WebsiteSrcsetChecks(unittest.TestCase):
+    def test_missing_image_candidates_in_srcset_are_local_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<html lang="en"><head><title>Guide</title>'
+                '<meta name="robots" content="noindex"></head>'
+                '<body><h1>Guide</h1>'
+                '<img src="present.png" srcset="present,comma.png 1x, missing.png 2x">'
+                '<picture><source srcset="wide.png 480w, missing-wide.png 960w">'
+                '<img srcset="present.png future(1, phantom.png), last.png 3x"></picture>'
+                '<img srcset="data:image/png;base64,AAAA 1x">'
+                '<template><img srcset="inert.png 1x"></template>'
+                '</body></html>',
+                encoding="utf-8",
+            )
+            (site / "present.png").touch()
+            (site / "present,comma.png").touch()
+            (site / "wide.png").touch()
+            _, references, _, errors = VERIFY.check_site(site)
+            errors = [error for error in errors if error.startswith("index.html:")]
+        self.assertEqual(errors, [
+            "index.html: missing local target: missing.png",
+            "index.html: missing local target: missing-wide.png",
+            "index.html: missing local target: last.png",
+        ])
+        self.assertEqual(references, 7)
+
+    def test_markdown_srcset_candidates_are_repository_targets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website").mkdir()
+            (root / "website/present.png").touch()
+            (root / "website/guide.md").write_text(
+                '<img srcset="present.png future(1, phantom.png), missing.png 2x">\n',
+                encoding="utf-8",
+            )
+            errors = VERIFY.check_repository_links(root)
+        self.assertEqual(errors, [
+            "website/guide.md: missing repository target: missing.png",
+        ])
 
 
 class WebsiteUnreadableFileChecks(unittest.TestCase):
@@ -137,6 +277,109 @@ class WebsiteUnreadableFileChecks(unittest.TestCase):
                         )
 
 
+class WebsiteRepositoryFragmentChecks(unittest.TestCase):
+    def test_repository_links_accept_browser_top_and_text_fragments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website").mkdir()
+            (root / "docs").mkdir()
+            (root / "docs/guide.md").write_text("# Guide\n", encoding="utf-8")
+            (root / "docs/no-anchor-index.md").write_bytes(b"\xff")
+            (root / "website/index.md").write_text(
+                "[Top](../docs/guide.md#top) [Encoded](../docs/guide.md#%74op) "
+                "[Selected](../docs/guide.md#:~:text=Guide) [Heading](../docs/guide.md#guide) "
+                "[Mixed](../docs/guide.md#guide:~:text=Guide) "
+                "[Top without an anchor index](../docs/no-anchor-index.md#top) "
+                "[Text without an anchor index](../docs/no-anchor-index.md#:~:text=Example) "
+                "[Missing](../docs/guide.md#gone) "
+                "[Missing document](../docs/missing.md#top) "
+                "[GitHub top](https://github.com/TOSTES-LAB/andre_009988/blob/main/docs/guide.md#top) "
+                "[GitHub text](https://github.com/TOSTES-LAB/andre_009988/blob/main/docs/guide.md#:~:text=Guide)\n"
+            )
+            self.assertEqual(VERIFY.check_repository_links(root), [
+                "website/index.md: missing Markdown fragment: ../docs/guide.md#gone",
+                "website/index.md: missing repository target: ../docs/missing.md#top",
+            ])
+
+    def test_repository_links_ignore_headings_inside_inert_templates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website").mkdir()
+            (root / "docs").mkdir()
+            (root / "docs/guide.md").write_text(
+                "<template>\n\n## Draft heading\n\n## Draft child\n\n</template>\n\n"
+                "## Live heading\n\n## Live child\n",
+                encoding="utf-8",
+            )
+            (root / "website/index.md").write_text(
+                "[Draft](../docs/guide.md#draft-heading) "
+                "[Draft child](../docs/guide.md#draft-child) "
+                "[Live](../docs/guide.md#live-heading) "
+                "[Live child](../docs/guide.md#live-child)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(VERIFY.check_repository_links(root), [
+                "website/index.md: missing Markdown fragment: ../docs/guide.md#draft-heading",
+                "website/index.md: missing Markdown fragment: ../docs/guide.md#draft-child",
+            ])
+
+
+class WebsiteNamedAnchorChecks(unittest.TestCase):
+    def test_named_anchors_inside_templates_are_inert(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            deep_anchor = "<div>" * 1200 + '<a name="live"></a>' + "</div>" * 1200
+            (site / "index.html").write_text(
+                '<template><a name="inert"></a><template><a name="nested"></a></template></template>'
+                + deep_anchor
+                + '<a href="#inert">Bad</a><a href="#nested">Bad</a><a href="#live">OK</a>'
+            )
+            errors = VERIFY.check_site(site)[3]
+        self.assertEqual(
+            [error for error in errors if "missing HTML fragment" in error],
+            ["index.html: missing HTML fragment: #inert", "index.html: missing HTML fragment: #nested"],
+        )
+
+
+class WebsiteInertMarkdownReferenceChecks(unittest.TestCase):
+    def test_markdown_template_references_are_inert(self):
+        source = (
+            "# Guide\n\n"
+            '<template><a href="missing.md">Inert</a>'
+            '<template><a href="nested.md">Nested</a></template>'
+            '<img src="missing.png"></template>\n\n'
+            "[Real](missing-real.md)\n"
+        )
+        self.assertEqual(list(VERIFY.markdown_references(source)), ["missing-real.md"])
+
+    def test_missing_inline_markdown_links_inside_templates_are_not_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website/public").mkdir(parents=True)
+            (root / "website/guide.md").write_text(
+                '# Guide\n\nBefore <template><template>'
+                '[Inert](missing-inline.md) ![Image](missing-image.png) '
+                '<a href="missing-raw.md">Raw</a></template>'
+                '<textarea></template></textarea> [Still inert](missing-textarea.md)'
+                '</template> [Real](missing-real.md) <a href="missing-raw-live.md">Live</a>\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(VERIFY.check_repository_links(root), [
+                "website/guide.md: missing repository target: missing-real.md",
+                "website/guide.md: missing repository target: missing-raw-live.md",
+            ])
+
+
+    def test_image_alt_markup_does_not_change_template_scope(self):
+        for source, expected in (
+            ("![<template>](image.png) [Live](live.md)", ["image.png", "live.md"]),
+            ("Before <template>![</template>](inert.png) [Inert](inert.md)"
+             "</template> [Live](live.md)", ["live.md"]),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(list(VERIFY.markdown_references(source)), expected)
+
+
 class WebsiteEditionAttributeChecks(unittest.TestCase):
     def test_localized_editions_rewrite_valid_unquoted_attributes(self):
         root = Path("project")
@@ -162,6 +405,164 @@ class WebsiteEditionAttributeChecks(unittest.TestCase):
         for source, expected in cases:
             with self.subTest(source=source):
                 self.assertIn(expected, render(source))
+
+
+class WebsiteSelfClosingTemplateChecks(unittest.TestCase):
+    def test_self_closing_template_keeps_following_content_inert(self):
+        source = (
+            '<a href="live.html">Live</a>'
+            '<template/><a href="inert.html">Inert</a><img src="inert.png">'
+            '<div id="ghost"></div></template>'
+            '<a href="after.html">After</a>'
+        )
+        self.assertEqual(list(VERIFY.markdown_references(source)), ["live.html", "after.html"])
+        metadata = VERIFY.PageMetadata()
+        metadata.feed(
+            '<html lang="en"><head><title>Guide</title>'
+            '<template/><meta name="robots" content="noindex">'
+            '<meta name="description" content="Draft"></template>'
+            '<meta name="description" content="Live"></head></html>'
+        )
+        self.assertFalse(metadata.noindex)
+        self.assertEqual(metadata.descriptions, ["Live"])
+
+    def test_inert_template_markup_does_not_supply_or_require_page_fragments(self):
+        source = (
+            '[Live](live.md)\n\n<template/>\n\n[Inert](inert.md)\n\n</template>\n\n'
+            '[After](after.md)\n'
+        )
+        self.assertEqual(list(VERIFY.markdown_references(source)), ["live.md", "after.md"])
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<html lang="en"><head><title>Guide</title></head><body>'
+                '<h1>Guide</h1><div id="live"></div>'
+                '<template/><a href="missing.html">Inert</a><div id="ghost"></div></template>'
+                '<a href="#ghost">Ghost</a><a href="#live">Live</a></body></html>',
+                encoding="utf-8",
+            )
+            errors = [
+                error for error in VERIFY.check_site(site)[3]
+                if error.startswith("index.html:") and (
+                    "missing local target" in error or "missing HTML fragment" in error
+                )
+            ]
+        self.assertEqual(errors, ["index.html: missing HTML fragment: #ghost"])
+
+
+class WebsiteHeadBoundaryChecks(unittest.TestCase):
+    def test_published_metadata_uses_the_explicit_or_implicit_head_boundary(self):
+        prepare = load_script("prepare-website")
+        agents = load_script("website_agents")
+        head = (
+            '<!doctype html><html lang="en"><head><title>Guide</title>'
+            '<meta property="og:image" content="https://qorvex.tools/assets/preview.png">'
+            '<meta property="og:url" content="https://qorvex.tools/guides/demo/">'
+            '<meta property="og:title" content="Guide">'
+            '<meta property="og:type" content="website">'
+        )
+        for head_end, body_tag in (("</head>", "body"), ("", "body"), ("", "frameset")):
+            with self.subTest(head_end=head_end, body_tag=body_tag), tempfile.TemporaryDirectory() as directory:
+                site = Path(directory)
+                page = site / "guides/demo/index.html"
+                page.parent.mkdir(parents=True)
+                content = '<main><h1>Guide</h1></main>' if body_tag == "body" else ''
+                opening = f"<{body_tag}>"
+                after_head = '<meta property="og:title" content="Body title">'
+                source = f"{head}{head_end}{opening}{after_head}{content}</{body_tag}></html>"
+                page.write_text(source, encoding="utf-8")
+
+                prepare.prepare_search_images(site)
+                if body_tag == "body":
+                    agents.prepare_markdown(site)
+                    self.assertTrue(page.with_suffix(".md").is_file())
+
+                result = page.read_text(encoding="utf-8")
+                before_body, _, _ = result.partition(opening)
+                _, marker, script = before_body.partition('<script type="application/ld+json">')
+                self.assertTrue(marker)
+                payload = json.loads(script.split("</script>", 1)[0])
+                self.assertEqual(payload["@type"], "WebPage")
+                self.assertEqual(payload["inLanguage"], "en")
+                self.assertEqual(payload["name"], "Guide")
+                if body_tag == "body":
+                    self.assertIn('<link rel="alternate" type="text/markdown"', before_body)
+
+
+class WebsiteUrlWhitespaceChecks(unittest.TestCase):
+    def test_surrounding_url_whitespace_does_not_change_a_site_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "guide.html").write_text('<h1 id="start">Guide</h1>', encoding="utf-8")
+            (site / " guide.html").write_text('<h1 id="encoded">Encoded space</h1>', encoding="utf-8")
+            (site / "space-only.html\u00a0").write_text('<h1 id="nbsp">Nonbreaking space</h1>', encoding="utf-8")
+            (site / "index.html").write_text(
+                '<a href=" guide.html ">Guide</a>'
+                '<a href="guide.html#start ">Start</a>'
+                '<a href=" %20guide.html#encoded ">Encoded space</a>'
+                '<a href=" space-only.html\u00a0 ">Nonbreaking space</a>'
+                '<a href="missing.html ">Missing</a>',
+                encoding="utf-8",
+            )
+            errors = [
+                error for error in VERIFY.check_site(site)[3]
+                if "missing local target" in error or "missing HTML fragment" in error
+            ]
+        self.assertEqual(errors, ["index.html: missing local target: missing.html "])
+
+    def test_surrounding_url_whitespace_does_not_change_a_repository_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website").mkdir()
+            (root / "docs").mkdir()
+            (root / "docs/guide.md").write_text("# Start\n", encoding="utf-8")
+            (root / "website/index.md").write_text(
+                '<a href=" ../docs/guide.md#start ">Guide</a>'
+                '<a href=" ../docs/missing.md ">Missing</a>\n',
+                encoding="utf-8",
+            )
+            errors = VERIFY.check_repository_links(root)
+        self.assertEqual(errors, [
+            "website/index.md: missing repository target:  ../docs/missing.md ",
+        ])
+
+
+class WebsiteValuelessReferenceChecks(unittest.TestCase):
+    def test_localized_editions_keep_valueless_reference_attributes(self):
+        root = Path("project")
+        page = root / "website/public/index.html"
+        source = (
+            '<html lang="en"><head></head><body>'
+            '<a class="current" href>Current page</a>'
+            '<video poster></video>'
+            '<img src="chart.png" alt="Chart">'
+            '</body></html>'
+        )
+        output = I18N.rewrite_edition_tags(
+            root, page, source, {"code": "fr", "dir": "ltr"},
+        )
+        self.assertIn('<a class="current" href>Current page</a>', output)
+        self.assertIn('<video poster></video>', output)
+        self.assertIn('<img src="../chart.png" alt="Chart">', output)
+
+
+    def test_localized_editions_fill_valueless_url_metadata(self):
+        root = Path("project")
+        page = root / "website/public/index.html"
+        for suffix in ("", '=""'):
+            with self.subTest(suffix=suffix):
+                source = (
+                    '<html lang="en"><head>'
+                    f'<link rel="canonical" href{suffix}>'
+                    f'<meta property="og:url" content{suffix}>'
+                    '</head><body><a href="">Current page</a></body></html>'
+                )
+                output = I18N.rewrite_edition_tags(
+                    root, page, source, {"code": "fr", "dir": "ltr"},
+                )
+                self.assertIn('<link rel="canonical" href="https://qorvex.tools/fr/">', output)
+                self.assertIn('<meta property="og:url" content="https://qorvex.tools/fr/">', output)
+                self.assertIn('<a href="">Current page</a>', output)
 
 
 if __name__ == "__main__":

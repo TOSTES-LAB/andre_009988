@@ -164,10 +164,26 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
         url = "https://github.com/example/project/releases/latest/download/pkg.zip"
         for data, status in [
             ({}, "unknown"), ({"assets": None}, "unknown"), ({"assets": [{}]}, "unknown"),
-            ({"assets": [None, {"name": "pkg.zip"}]}, "ok"), ({"assets": []}, "broken"),
+            ({"assets": [None, {"name": "pkg.zip", "state": "uploaded"}]}, "ok"),
+            ({"assets": []}, "broken"),
         ]:
             with self.subTest(data=data), patch.object(AUDIT, "github_api", return_value=data):
                 self.assertEqual(audit_fixture_url(url)["status"], status)
+
+    def test_release_download_requires_an_uploaded_match(self):
+        uploaded = {"name": "pkg.zip", "state": "uploaded"}
+        pending = {"name": "pkg.zip", "state": "starter"}
+        for route in ("latest/download", "download/v1"):
+            url = f"https://github.com/example/project/releases/{route}/pkg.zip"
+            for assets, status in [
+                ([pending, {"name": "other.zip", "state": "uploaded"}], "unknown"),
+                ([{"name": "pkg.zip"}], "unknown"),
+                ([pending, uploaded], "ok"),
+            ]:
+                with self.subTest(route=route, assets=assets), patch.object(
+                    AUDIT, "github_api", return_value={"assets": assets},
+                ):
+                    self.assertEqual(audit_fixture_url(url)["status"], status)
 
     def test_release_routes_check_the_requested_tag_and_asset(self):
         cases = (
@@ -181,8 +197,9 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
             ('%64ownload/series/v1/absent.zip', 'tags/series%2Fv1', 'broken'),
             ('latest/%64ownload/tool%20kit.zip', 'latest', 'ok'),
         )
+        release = {"assets": [{"name": "tool kit.zip", "state": "uploaded"}]}
         for route, endpoint, status in cases:
-            with self.subTest(route=route), patch.object(AUDIT, 'github_api', return_value={'assets': [{'name': 'tool kit.zip'}]}) as request:
+            with self.subTest(route=route), patch.object(AUDIT, "github_api", return_value=release) as request:
                 url = 'https://github.com/example/project/releases/' + route
                 report = audit_fixture_url(url)
                 self.assertEqual(report['status'], status)
@@ -211,7 +228,7 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
             "repos/example/project/git/matching-refs/heads/releases": [{"ref": "refs/heads/releases"}],
             "repos/example/project/git/matching-refs/tags/releases": [],
             "repos/example/project/contents/download/packages/tool.zip?ref=releases": {"type": "file"},
-            "repos/example/project/releases/tags/v1": {"assets": [{"name": "tool.zip"}]},
+            "repos/example/project/releases/tags/v1": {"assets": [{"name": "tool.zip", "state": "uploaded"}]},
         }
         cases = (
             (f"https://raw.githubusercontent.com/example/project/{ref}/scripts", "broken"),
@@ -414,16 +431,263 @@ class WebsiteLinkAuditChecks(unittest.TestCase):
 class WebsiteSearchChecks(unittest.TestCase):
     """Use authored pages and temporary fixtures to check the publishing boundary."""
 
+    def test_head_start_is_implied_by_metadata_before_body(self):
+        head = (
+            '<title>Guide</title>'
+            '<meta property="og:image" content="https://qorvex.tools/assets/preview.png">'
+            '<meta property="og:url" content="https://qorvex.tools/guides/demo/">'
+            '<meta property="og:title" content="Guide">'
+            '<meta property="og:type" content="website">'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            source = (
+                '<!doctype html><html lang="en">' + head
+                + '<body><main><h1>Guide</h1></main></body></html>'
+            )
+            page.write_text(source, encoding="utf-8")
+            metadata = WEBSITE.PageMetadata()
+            metadata.feed(source)
+            self.assertEqual(metadata.titles, ["Guide"])
+            self.assertEqual(metadata.head_end_offset(source), source.index("<body>"))
+
+            PREPARE.prepare_search_images(site)
+            result = page.read_text(encoding="utf-8")
+            before_body, marker, script = result.partition("<body>")
+            self.assertTrue(marker)
+            _, marker, script = before_body.partition('<script type="application/ld+json">')
+            self.assertTrue(marker)
+            payload = json.loads(script.split("</script>", 1)[0])
+            self.assertEqual(payload["@type"], "WebPage")
+            self.assertEqual(payload["inLanguage"], "en")
+            self.assertEqual(payload["name"], "Guide")
+
+            body_only = '<!doctype html><html lang="en"><body><meta property="og:title" content="Body"></body></html>'
+            metadata = WEBSITE.PageMetadata()
+            metadata.feed(body_only)
+            self.assertIsNone(metadata.head_end_offset(body_only))
+
+    def test_body_text_closes_an_implied_head(self):
+        head = (
+            '<title>Guide</title><style>body{margin:0}</style>'
+            '<script>window.guide = true;</script>'
+            '<meta property="og:image" content="https://qorvex.tools/assets/preview.png">'
+            '<meta property="og:url" content="https://qorvex.tools/guides/demo/">'
+            '<meta property="og:title" content="Guide">'
+            '<meta property="og:type" content="website">'
+        )
+        source = (
+            '<html lang="en">' + head + 'Visible body'
+            '<meta property="og:title" content="Body title">'
+            '<meta name="robots" content="noindex">'
+            '<main><h1>Guide</h1></main></html>'
+        )
+        metadata = WEBSITE.PageMetadata()
+        metadata.feed(source)
+        self.assertEqual(metadata.head_end_offset(source), source.index('Visible body'))
+        self.assertEqual(metadata.properties['og:title'], ['Guide'])
+        self.assertFalse(metadata.noindex)
+
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            page.write_text(source, encoding="utf-8")
+            PREPARE.prepare_search_images(site)
+            result = page.read_text(encoding="utf-8")
+            before_body, marker, _ = result.partition("Visible body")
+            self.assertTrue(marker)
+            _, marker, script = before_body.partition('<script type="application/ld+json">')
+            self.assertTrue(marker)
+            payload = json.loads(script.split("</script>", 1)[0])
+            self.assertEqual(payload["name"], "Guide")
+
+    def test_self_closing_title_and_script_keep_their_browser_content(self):
+        head = (
+            '<meta property="og:image" content="https://qorvex.tools/assets/preview.png">'
+            '<meta property="og:url" content="https://qorvex.tools/guides/demo/">'
+            '<meta property="og:title" content="Guide">'
+            '<meta property="og:type" content="website">'
+            '<meta property="og:description" content="Demo guide">'
+            '<meta name="description" content="Demo guide">'
+        )
+        title = '<title/>Guide</title>'
+        script = '<script/>window.example = "</head>";</script>'
+        for opening in (title, script + title):
+            with self.subTest(opening=opening):
+                source = (
+                    '<!doctype html><html lang="en"><head>' + opening + head
+                    + '</head><body><main><h1>Guide</h1></main></body></html>'
+                )
+                metadata = WEBSITE.PageMetadata()
+                metadata.feed(source)
+                self.assertEqual(metadata.titles, ["Guide"])
+                self.assertEqual(metadata.descriptions, ["Demo guide"])
+                self.assertEqual(metadata.head_end_offset(source), source.rindex("</head>"))
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            page = site / "guides/demo/index.html"
+            page.parent.mkdir(parents=True)
+            source = (
+                '<!doctype html><html lang="en"><head>' + script + title + head
+                + '</head><body><main><h1>Guide</h1></main></body></html>'
+            )
+            page.write_text(source, encoding="utf-8")
+            PREPARE.prepare_search_images(site)
+            result = page.read_text(encoding="utf-8")
+            marker = '<script type="application/ld+json">'
+            self.assertIn(script, result)
+            self.assertEqual(result.count(marker), 1)
+            self.assertLess(result.index(marker), result.rindex("</head>"))
+            payload = json.loads(result.split(marker, 1)[1].split("</script>", 1)[0])
+            self.assertEqual(payload["name"], "Guide")
+            self.assertEqual(payload["inLanguage"], "en")
+
+    def test_a_self_closing_svg_title_in_a_template_keeps_head_metadata(self):
+        source = ('<head><template><svg><title/></svg></template>'
+                  '<title>Guide</title><meta name="description" content="Demo">'
+                  '</head><body>Page text</body>')
+        metadata = WEBSITE.PageMetadata()
+        metadata.feed(source)
+        self.assertEqual(metadata.titles, ["Guide"])
+        self.assertEqual(metadata.descriptions, ["Demo"])
+        self.assertEqual(metadata.head_end_offset(source), source.index("</head>"))
+
+    def test_an_html_script_inside_a_template_keeps_head_metadata(self):
+        script = '<script/>const label = "</template>";</script>'
+        for body in (
+            script,
+            '<svg><foreignObject>' + script + '</foreignObject></svg>',
+            '<math><annotation-xml encoding="text/html">' + script + '</annotation-xml></math>',
+            '<svg><p>HTML resumes here</p>' + script,
+            '<svg><template/></svg>' + script,
+            '<template/>' + script + '</template>',
+        ):
+            with self.subTest(body=body):
+                source = ('<head><template>' + body + '</template>'
+                          '<title>Guide</title><meta name="description" content="Demo">'
+                          '</head><body>Page text</body>')
+                metadata = WEBSITE.PageMetadata()
+                metadata.feed(source)
+                self.assertEqual(metadata.titles, ["Guide"])
+                self.assertEqual(metadata.descriptions, ["Demo"])
+                self.assertEqual(metadata.head_end_offset(source), source.index("</head>"))
+
+    def test_an_svg_followed_by_html_keeps_the_body_end_offset(self):
+        source = ('<html><head><title>Guide</title></head><body>'
+                  '<svg><p>Visible body</p></body></html>')
+        metadata = WEBSITE.PageMetadata()
+        metadata.feed(source)
+        self.assertEqual(metadata.body_end_offset(source), source.index("</body>"))
+
+    def test_leading_utf8_mark_preserves_explicit_and_implied_head_offsets(self):
+        for opening, boundary in (("<head>", "</head>"), ("", "<body>")):
+            with self.subTest(opening=opening):
+                closing = "</head>" if opening else ""
+                source = (
+                    "\ufeff<!doctype html><html>" + opening + "<title>Guide</title>"
+                    + closing + "<body><p>Visible body</p></body></html>"
+                )
+                metadata = WEBSITE.PageMetadata()
+                metadata.feed(source)
+                self.assertEqual(metadata.titles, ["Guide"])
+                self.assertEqual(metadata.head_end_offset(source), source.index(boundary))
+
+    def test_template_can_imply_head_while_its_metadata_stays_inert(self):
+        for opening in ("<template>", "<template/>"):
+            with self.subTest(opening=opening), tempfile.TemporaryDirectory() as directory:
+                source = (
+                    '<html lang="en">' + opening + '<meta property="og:image" content="draft.png">'
+                    '</template><body><main><h1>Guide</h1></main></body></html>'
+                )
+                metadata = WEBSITE.PageMetadata()
+                metadata.feed(source)
+                self.assertEqual(metadata.head_end_offset(source), source.index('<body>'))
+                self.assertNotIn('og:image', metadata.properties)
+                site = Path(directory)
+                page = site / "index.html"
+                page.write_text(source, encoding="utf-8")
+                PREPARE.prepare_search_images(site)
+                self.assertEqual(page.read_text(encoding="utf-8"), source)
+
+    def test_breadcrumb_uses_visible_trail_instead_of_hidden_variant(self):
+        url = "https://qorvex.tools/guide/"
+        visible = '<p class="breadcrumb"><a href="/">Home</a> / Guide</p>'
+        variants = (
+            '<p class="breadcrumb" hidden><a href="/old/">Old</a> / Draft</p>',
+            '<p class="breadcrumb" aria-hidden="true"><a href="/old/">Old</a> / Draft</p>',
+            '<nav hidden><div><p class="breadcrumb"><a href="/old/">Old</a> / Draft</p></div></nav>',
+            '<div aria-hidden="TRUE"><p class="breadcrumb"><a href="/old/">Old</a> / Draft</p></div>',
+            '<template><p class="breadcrumb"><a href="/old/">Old</a> / Draft</p></template>',
+            '<template/><p class="breadcrumb"><a href="/old/">Old</a> / Draft</p></template>',
+        )
+        for hidden in variants:
+            with self.subTest(hidden=hidden):
+                self.assertIsNone(PREPARE.breadcrumb_list(hidden, url))
+                data = PREPARE.breadcrumb_list(hidden + visible, url)
+                self.assertEqual([item["name"] for item in data["itemListElement"]], ["Home", "Guide"])
+
+    def test_self_closing_template_does_not_expose_hidden_breadcrumb(self):
+        url = "https://qorvex.tools/guide/"
+        draft = '<template class="draft"/><p class="breadcrumb"><a href="/old/">Old</a> / Draft</p></template>'
+        visible = '<p class="breadcrumb"><a href="/">Home</a> / Guide</p>'
+        for source, names in ((draft, None), (draft + visible, ["Home", "Guide"])):
+            with self.subTest(source=source):
+                data = PREPARE.breadcrumb_list(source, url)
+                got = None if data is None else [item["name"] for item in data["itemListElement"]]
+                self.assertEqual(got, names)
+        upper = '<TEMPLATE class="draft"/><p class="breadcrumb"><a href="/old/">Old</a> / Draft</p></TEMPLATE>'
+        self.assertIsNone(PREPARE.breadcrumb_list(upper, url))
+
+    def test_breadcrumb_template_detection_preserves_quoted_link_values(self):
+        url = "https://qorvex.tools/guide/"
+        href = "/guide/<template/>/page"
+        draft = '<template\n class="draft"/><p class="breadcrumb"><a href="/old/">Old</a> / Draft</p></template>'
+        visible = f'<p class="breadcrumb"><a href="{href}">Guide</a> / Current</p>'
+        data = PREPARE.breadcrumb_list(draft + visible, url)
+        self.assertEqual(data["itemListElement"][0]["item"], f"https://qorvex.tools{href}")
+
     def test_breadcrumb_metadata_follows_visible_inline_labels(self):
         source = ('<p class="breadcrumb"><a href="/decorative"><span aria-hidden="true">Icon</span></a>'
-                  '<a href="../">Ho<span>me</span><span hidden>Old</span></a>'
-                  '<span aria-hidden="true"> → </span><!-- build note -->Start<br>here'
+                  '<a href="../">Ho<span>me</span><span hidden>Old</span>'
+                  '<span aria-hidden="TRUE">Preview</span><template>Draft</template></a>'
+                  '<span aria-hidden="true"> → </span><!-- build note --><template>Draft name</template>Start<br>here'
                   '<a href="/other-decoration"><span hidden>Icon</span></a></p>')
         data = PREPARE.breadcrumb_list(source, "https://qorvex.tools/guide/")
         self.assertEqual(data["itemListElement"], [
             {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://qorvex.tools/"},
             {"@type": "ListItem", "position": 2, "name": "Start here"},
         ])
+
+    def test_late_redirect_failure_leaves_no_partial_aliases(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            for alias, (target, _) in PREPARE.REDIRECT_ROUTES.items():
+                page = site / target / "index.html"
+                page.parent.mkdir(parents=True)
+                page.write_text("<html><head></head></html>")
+            page.unlink()
+            with self.assertRaises(FileNotFoundError):
+                PREPARE.prepare_redirects(site)
+            for name in PREPARE.REDIRECT_ROUTES:
+                self.assertFalse((site / name).exists())
+            page.write_text("<html><head></head></html>")
+            occupied = site / alias
+            occupied.write_text("authored")
+            with self.assertRaises(FileExistsError):
+                PREPARE.prepare_redirects(site)
+            self.assertEqual(occupied.read_text(), "authored")
+            self.assertFalse((site / "_redirects").exists())
+            for name in PREPARE.REDIRECT_ROUTES:
+                if name != alias:
+                    self.assertFalse((site / name).exists())
+            occupied.unlink()
+            PREPARE.prepare_redirects(site)
+            for name in PREPARE.REDIRECT_ROUTES:
+                self.assertTrue((site / name / "index.html").is_file())
+            self.assertTrue((site / "_redirects").is_file())
 
     def test_redirect_collision_preserves_authored_rules_and_skips_aliases(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -450,15 +714,20 @@ class WebsiteSearchChecks(unittest.TestCase):
                 page.parent.mkdir(parents=True)
                 page.write_text(f'<html lang="en"><head><meta property="OG:Image" content="card.png">'
                                 f'<meta property="og:URL" content="https://qorvex.tools/{route}/">'
-                                '<meta property="OG:TITLE" content="Guide"><meta property="og:type" content="website">'
-                                '<meta name="Twitter:Card" content="summary"></head></html>')
+                                '<meta property="OG:TITLE" content="Guide &amp; reference">'
+                                '<meta property="og:type" content="website">'
+                                '<meta name="Twitter:Card" content="summary">'
+                                '<template/><meta property="og:image" content="draft.png">'
+                                '<meta name="twitter:card" content="draft"></template></head></html>')
             PREPARE.prepare_search_images(site)
             PREPARE.prepare_redirects(site)
             data = BeautifulSoup(page.read_text(), "html.parser").find(type="application/ld+json")
             self.assertEqual(json.loads(data.string)["primaryImageOfPage"], "card.png")
             alias = BeautifulSoup((site / "environments/index.html").read_text(), "html.parser")
-            self.assertEqual(alias.find(property="OG:TITLE")["content"], "Guide")
+            self.assertEqual(alias.find(property="OG:TITLE")["content"], "Guide & reference")
             self.assertEqual(alias.find("meta", attrs={"name": "Twitter:Card"})["content"], "summary")
+            self.assertEqual([tag["content"] for tag in alias.select('meta[property="og:image" i]')], ["card.png"])
+            self.assertEqual([tag["content"] for tag in alias.select('meta[name="twitter:card" i]')], ["summary"])
 
     def test_alternate_relation_tokens_reach_reciprocity_checks(self):
         for relations in ("ALTERNATE", "stylesheet AlTeRnAtE"):
@@ -484,6 +753,49 @@ class WebsiteSearchChecks(unittest.TestCase):
                 card.write_bytes(broken)
                 errors = VERIFY.check_search_metadata(site, {})[1]
                 self.assertTrue(any("qorvex-social-card.png" in e for e in errors))
+
+    def test_sitemap_and_verifier_use_active_head_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            guide = site / "guide.html"
+            draft = site / "draft.html"
+            template_draft = site / "template-draft.html"
+            path_data = {
+                guide: '<template><template><title>Sample</title></template>'
+                       '<meta name="robots" content="noindex"><link rel="canonical" href="/sample">'
+                       '</template><title>Guide &amp; Help</title>'
+                       '<link rel="canonical" href="https://qorvex.tools/guide.html">',
+                draft: '<title>Using <br/> <MARK>HTML</MARK> <template> &amp; examples</title>'
+                       '<meta name="robots" content="noindex">',
+                template_draft: '<template><textarea><template> &amp; text</textarea>'
+                                '<iframe><template></iframe></template>'
+                                '<title>Template draft</title><meta name="robots" content="noindex">',
+            }
+            pages = {}
+            for path, head in path_data.items():
+                source = (
+                    f'<html lang="en"><head>{head}</head><body><h1>Page</h1>'
+                    '<textarea><template> &amp; live text</textarea></body></html>'
+                )
+                path.write_text(source)
+                parser = VERIFY.HtmlReferences()
+                parser.feed(source)
+                pages[path] = parser
+            self.assertEqual(pages[guide].titles, ["Guide & Help"])
+            self.assertEqual(pages[guide].canonicals, ["https://qorvex.tools/guide.html"])
+            self.assertEqual(pages[draft].titles, ["Using <br/> <MARK>HTML</MARK> <template> & examples"])
+            self.assertTrue(pages[draft].noindex)
+            self.assertTrue(pages[template_draft].noindex)
+            self.assertNotIn("<template> & text", pages[template_draft].text)
+            self.assertIn("<template> & live text", pages[template_draft].text)
+
+            PREPARE.prepare_sitemap(site)
+            sitemap = ET.parse(site / "sitemap.xml")
+            urls = {node.text for node in sitemap.findall(".//{*}loc")}
+            indexable, errors = VERIFY.check_search_metadata(site, pages)
+            self.assertEqual(indexable, 1)
+            self.assertEqual(urls, {"https://qorvex.tools/guide.html"})
+            self.assertFalse(any("sitemap.xml:" in error for error in errors))
 
     def test_sitemap_tracks_added_moved_removed_and_nonindexable_pages(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -939,6 +1251,20 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             other.write_text("jobs: [")
             self.assertIn("examples.yaml", VERIFY.check_publisher(root)[0])
 
+    def test_sync_rejects_nested_shared_regions_before_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            site.mkdir(parents=True)
+            page = site / "guide.html"
+            source = ("    <!-- website:footer:start -->\n    <!-- website:header:start -->\n"
+                      "    <!-- website:header:end -->\nAuthored paragraph\n    <!-- website:footer:end -->")
+            page.write_text(source)
+            with patch.object(WEBSITE, "shared_blocks", return_value={"header": "H\n", "footer": "F\n"}):
+                with self.assertRaisesRegex(ValueError, "overlap"):
+                    WEBSITE.sync_pages(root)
+            self.assertEqual(page.read_text(), source)
+
     def test_sync_reads_language_inventory_once_and_refreshes_next_time(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1126,6 +1452,19 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             ])
             self.assertIn("index.html: missing local target: missing.png", errors)
 
+    def test_blank_video_posters_are_not_current_page_references(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory)
+            (site / "index.html").write_text(
+                '<video poster=""></video><video poster="  "></video><video poster></video>'
+                '<video poster="missing.png"></video><video src="movie.mp4"></video>'
+            )
+            (site / "movie.mp4").touch()
+            _, references, _, errors = VERIFY.check_site(site)
+            self.assertEqual(references, 2)
+            self.assertEqual(errors.count("index.html: empty poster on <video>"), 3)
+            self.assertIn("index.html: missing local target: missing.png", errors)
+
     def test_invalid_paths_do_not_hide_other_missing_links(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1299,6 +1638,24 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             self.assertIn("invalid URL '//cdn.example:bad/a'", errors[0])
             self.assertIn("invalid URL '//:443/b'", errors[1])
 
+    def test_repository_resolution_is_per_path_and_per_check(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "website").mkdir()
+            guide = root / "guide.md"
+            guide.write_text("# Start")
+            (root / "website/read.md").write_text(
+                "[Read](/guide.md#start) [Other](https://github.com/TOSTES-LAB/andre_009988/blob/main/guide.md#end)"
+            )
+            with patch.object(Path, "resolve", autospec=True, side_effect=Path.resolve) as resolve:
+                errors = VERIFY.check_repository_links(root)
+                self.assertEqual(sum(call.args == (guide,) for call in resolve.call_args_list), 1)
+                self.assertEqual(len(errors), 1)
+                self.assertIn("missing Markdown fragment", errors[0])
+                guide.unlink()
+                self.assertEqual(len(VERIFY.check_repository_links(root)), 2)
+                self.assertEqual(sum(call.args == (guide,) for call in resolve.call_args_list), 2)
+
     def test_repository_links_keep_combining_marks_in_markdown_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1316,6 +1673,24 @@ class WebsiteMaintenanceChecks(unittest.TestCase):
             )
             self.assertEqual(VERIFY.check_repository_links(root), [
                 "website/README.md: missing Markdown fragment: ../docs/guide.md#शर-कर",
+            ])
+
+    def test_repository_links_check_qualified_main_branch_but_not_tags(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "website/public").mkdir(parents=True)
+            (root / "docs").mkdir()
+            (root / "docs/guide.md").write_text("# Guide\n")
+            repo = "https://github.com/TOSTES-LAB/andre_009988"
+            (root / "website/public/index.html").write_text(
+                f'<a href="{repo}/blob/refs/heads/main/docs/guide.md#guide">Guide</a>'
+                f'<a href="{repo}/blob/refs/heads/main/docs/guide.md#old">Old heading</a>'
+                f'<a href="{repo}/tree/refs/heads/main/removed">Old directory</a>'
+                f'<a href="{repo}/blob/refs/tags/main/archived.md">Tagged copy</a>'
+            )
+            self.assertEqual(VERIFY.check_repository_links(root), [
+                f"website/public/index.html: missing Markdown fragment: {repo}/blob/refs/heads/main/docs/guide.md#old",
+                f"website/public/index.html: missing repository target: {repo}/tree/refs/heads/main/removed",
             ])
 
     def test_repository_links_preserve_targets_and_containment_through_aliased_roots(self):
@@ -1757,6 +2132,64 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "faq/index.html"):
                     render(invalid)
 
+    def test_inert_template_content_stays_out_of_language_editions(self):
+        picker = '<details class="language-picker"></details>'
+        inert_picker = '<template><details class="language-picker"></details></template>'
+        with patch.object(website_i18n, "language_markup", return_value=("SELECTOR", "")):
+            self.assertEqual(
+                website_i18n.replace_language_markup(
+                    picker + inert_picker, Path("."), "faq/index.html", "en", {"en"}
+                ),
+                "SELECTOR" + inert_picker,
+            )
+            with self.assertRaisesRegex(ValueError, "faq/index.html"):
+                website_i18n.replace_language_markup(
+                    inert_picker, Path("."), "faq/index.html", "en", {"en"}
+                )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "website/public"
+            (site / "guide").mkdir(parents=True)
+            (site / "assets/figures").mkdir(parents=True)
+            (site / "assets/figures/start.svg").write_text("<svg/>")
+            page = site / "guide/index.html"
+            source = (
+                '<html lang="en"><head></head><body>'
+                '<template><video poster="../assets/figures/start.svg"></video></template>'
+                '<video poster="../assets/figures/start.svg"></video>'
+                "</body></html>"
+            )
+            output = website_i18n.rewrite_edition_tags(
+                root, page, source, {"code": "fr"}, figures={"assets/figures/start.svg"}
+            )
+            self.assertEqual(
+                output,
+                '<html lang="en" data-translation-fallback="true"><head></head><body>'
+                '<template><video poster="../assets/figures/start.svg"></video></template>'
+                '<video poster="../../assets/localized/fr/figures/start.svg"></video>'
+                "</body></html>",
+            )
+            page.write_text(
+                '<template><img src="../assets/figures/start.svg" alt=""></template>'
+            )
+            figure = polib.POEntry(msgctxt="figure:start.svg", msgid="Start")
+            self.assertNotIn(
+                ("figure:start.svg", "Start"),
+                required_messages(root, page, [figure], runtime_labels=[]),
+            )
+            page.write_text(
+                '<html lang="en"><head></head><body>'
+                '<template><main></main></template>'
+                '<details class="language-picker"></details><main>Live</main>'
+                "</body></html>"
+            )
+            with patch.object(website_i18n, "language_markup", return_value=("SELECTOR", "")):
+                fallback = website_i18n.render_fallback(
+                    root, page, {"code": "fr", "dir": "ltr"}, {"en"}, {},
+                )
+            self.assertIn("<template><main></main></template>", fallback)
+            self.assertIn('<main><aside class="container translation-notice"', fallback)
+
     def test_language_blocks_only_replace_real_head_comments(self):
         start, end = "<!-- website:languages:start -->", "<!-- website:languages:end -->"
         example = f'<script>const sample = "{start}keep{end}";</script>'
@@ -1878,7 +2311,7 @@ class WebsiteTranslationChecks(unittest.TestCase):
                 page = VERIFY.HtmlReferences()
                 page.feed(source)
                 self.assertFalse(page.translation_fallback)
-                self.assertFalse(page.noindex())
+                self.assertFalse(page.noindex)
                 pages[path] = page
             PREPARE.prepare_sitemap(site)
             self.assertEqual(VERIFY.check_search_metadata(site, pages), (2, []))
@@ -2054,7 +2487,7 @@ class WebsiteTranslationChecks(unittest.TestCase):
             fallback = VERIFY.HtmlReferences()
             fallback.feed((site / "zh-CN/faq/index.html").read_text())
             self.assertTrue(fallback.translation_fallback)
-            self.assertTrue(fallback.noindex())
+            self.assertTrue(fallback.noindex)
             self.assertEqual(fallback.lang, "en")
             self.assertNotIn("https://qorvex.tools/zh-CN/faq/", (site / "sitemap.xml").read_text())
             self.assertNotIn('hreflang="zh-CN"', (site / "faq/index.html").read_text())
@@ -2095,7 +2528,9 @@ class WebsiteTranslationChecks(unittest.TestCase):
             (assets / "used.js").write_text('t("Next"); t("Previous");')
             (assets / "other.js").write_text('t("Other");')
             page = assets.parent / "index.html"
-            page.write_text('<p>Guide</p><script src="assets/used.js?v=2"></script>')
+            page.write_text('<p>Guide</p><script src="assets/used.js?v=2"></script>'
+                            '<template><template><script src="assets/other.js"></script>'
+                            '</template></template>')
             with patch.object(website_i18n, "Document", wraps=Document) as parse:
                 keys = required_messages(root, page, [])
             self.assertEqual(keys, {("page:index.html", "Guide"), ("runtime", "Next"), ("runtime", "Previous")})
@@ -2286,6 +2721,96 @@ class WebsiteTranslationChecks(unittest.TestCase):
         output = website_i18n.render_prose(source, "guide", {("page:guide", "Read {ph0}"): "Lire {ph0}"})
         self.assertEqual(output, source.replace("Read ", "Lire "))
 
+    def test_inert_template_content_stays_out_of_translation_units(self):
+        source = ('<p>Live text</p><template><p>Draft template</p>'
+                  '<img alt="Template label" title="Template title">'
+                  '<template><p>Nested draft</p></template></template>')
+        self.assertEqual([text for _, text, *_ in prose_units(source, "guide")], ["Live text"])
+        self.assertEqual(website_i18n.attribute_units(source, "guide"), [])
+        messages = {("page:guide", "Live text"): "Texte visible"}
+        self.assertEqual(website_i18n.render_prose(source, "guide", messages),
+                         source.replace("Live text", "Texte visible"))
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory) / "website/public"
+            site.mkdir(parents=True)
+            (site / "index.html").write_text(
+                '<html><head><title>Guide</title></head><body>' + source + '</body></html>')
+            entries = {entry.msgid for entry in website_i18n.source_catalog(Path(directory))}
+            self.assertIn("Live text", entries)
+            self.assertNotIn("Draft template", entries)
+            self.assertNotIn("Template label", entries)
+
+    def test_self_closing_template_keeps_following_content_inert_for_translation(self):
+        source = ('<p>Live text</p><template/><p>Draft template</p>'
+                  '<img alt="Template label" title="Template title"></template>')
+        self.assertEqual([text for _, text, *_ in prose_units(source, "guide")], ["Live text"])
+        self.assertEqual(website_i18n.attribute_units(source, "guide"), [])
+        messages = {("page:guide", "Live text"): "Texte visible"}
+        self.assertEqual(website_i18n.render_prose(source, "guide", messages),
+                         source.replace("Live text", "Texte visible"))
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory) / "website/public"
+            site.mkdir(parents=True)
+            (site / "index.html").write_text(
+                '<html><head><title>Guide</title></head><body>' + source + '</body></html>')
+            entries = {entry.msgid for entry in website_i18n.source_catalog(Path(directory))}
+            self.assertIn("Live text", entries)
+            self.assertNotIn("Draft template", entries)
+            self.assertNotIn("Template label", entries)
+
+    def test_self_closing_title_and_script_keep_their_browser_content_for_translation(self):
+        source = (
+            '<html lang="en"><head><title/>Guide</title></head><body><main>'
+            '<p>Hello</p><script/>const label = "Draft";</script>'
+            '<style/>.draft { color: red; }</style><svg><title/></svg></main></body></html>'
+        )
+        units = prose_units(source, "guide")
+        self.assertEqual([(context, text) for context, text, *_ in units], [
+            ("page:guide", "Hello"), ("page:guide", "Guide"),
+        ])
+        messages = {("page:guide", "Hello"): "Bonjour", ("page:guide", "Guide"): "Guide traduit"}
+        result = website_i18n.render_prose(source, "guide", messages)
+        self.assertIn("<title/>Guide traduit</title>", result)
+        self.assertIn('<script/>const label = "Draft";</script>', result)
+        self.assertIn("<style/>.draft { color: red; }</style>", result)
+        Document(result)
+
+    def test_self_closing_text_uses_the_integration_point_namespace(self):
+        protected = (
+            '<math><mtext><title/>Formula</title><svg><title/></svg></mtext></math>',
+            '<math><annotation-xml encoding="TEXT/HTML"><textarea/>Example</textarea>'
+            '</annotation-xml></math>',
+            '<svg><foreignObject><title/>Diagram</title></foreignObject><title/></svg>',
+        )
+        for fragment in protected:
+            with self.subTest(fragment=fragment):
+                source = "<main><p>Hello</p>" + fragment + "</main>"
+                self.assertEqual(
+                    website_i18n.render_prose(source, "guide", {("page:guide", "Hello"): "Bonjour"}),
+                    "<main><p>Bonjour</p>" + fragment + "</main>",
+                )
+
+    def test_self_closing_raw_text_is_preserved_through_translation(self):
+        raw = "<xmp/>Use <name> &amp;</xmp><iframe/>Fallback <name></iframe>"
+        source = "<main><p>Hello</p>" + raw + "</main>"
+        self.assertEqual([text for _, text, *_ in prose_units(source, "guide")], ["Hello"])
+        self.assertEqual(
+            website_i18n.render_prose(source, "guide", {("page:guide", "Hello"): "Bonjour"}),
+            "<main><p>Bonjour</p>" + raw + "</main>",
+        )
+
+    def test_plain_translations_avoid_fragment_parses_but_inline_slots_are_checked(self):
+        source = "<p>Hello</p><p>Read <em>this</em></p>"
+        messages = {("page:demo", "Hello"): "A < B & C",
+                    ("page:demo", "Read {ph0}this{ph1}"): "Lire {ph0}ceci{ph1}"}
+        with patch.object(website_i18n, "Document", wraps=Document) as parse:
+            result = website_i18n.render_prose(source, "demo", messages)
+        self.assertEqual(result, "<p>A &lt; B &amp; C</p><p>Lire <em>ceci</em></p>")
+        self.assertEqual(parse.call_count, 2)
+        messages[("page:demo", "Read {ph0}this{ph1}")] = "Lire {ph1}ceci{ph0}"
+        with self.assertRaisesRegex(ValueError, "invalid translated markup"):
+            website_i18n.render_prose(source, "demo", messages)
+
     def test_inline_code_is_not_interpreted_as_another_translation_slot(self):
         from website_i18n import render_prose
 
@@ -2408,7 +2933,7 @@ class WebsiteTranslationChecks(unittest.TestCase):
                     if code != "en" and not parser.translation_fallback:
                         self.assertEqual(parser.direction, language["dir"])
                     if parser.translation_fallback:
-                        self.assertTrue(parser.noindex())
+                        self.assertTrue(parser.noindex)
                         self.assertNotIn(code, parser.alternates)
                     else:
                         self.assertEqual(parser.alternates[code], WEBSITE.page_url(site, path))
